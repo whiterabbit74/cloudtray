@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds CcinnBucket.app (release, ad-hoc signed) into ./dist.
+# Builds CcinnBucket.app (release, signed with an Apple Development certificate) into ./dist.
 #
 #   scripts/build-app.sh                 # build dist/CcinnBucket.app for this Mac's architecture
 #   scripts/build-app.sh --universal     # Apple silicon + Intel
@@ -14,6 +14,9 @@ VERSION="${CCINNBUCKET_VERSION:-1.4.0}"
 DIST="$ROOT/dist"
 APP="$DIST/$APP_NAME.app"
 ICON="$ROOT/Resources/AppIcon.icns"
+# A stable certificate, never ad-hoc: Keychain items trust the app by its signature, and an ad-hoc one
+# changes with every build, so macOS would ask for the login keychain password again.
+SIGN_IDENTITY="${CCINNBUCKET_SIGN_IDENTITY:-0FFA372448202DD74C68472287CA64547C632E24}"
 
 ARCH_ARGS=()
 OPEN_AFTER=false
@@ -26,6 +29,8 @@ for argument in "$@"; do
 done
 
 cd "$ROOT"
+# Xcode's own compiler: another toolchain first in PATH (swiftly) may be older than the SDK and fail on Foundation.
+swift() { xcrun swift "$@"; }
 swift build -c release --product "$APP_NAME" ${ARCH_ARGS[@]+"${ARCH_ARGS[@]}"}
 BIN_DIR="$(swift build -c release --show-bin-path ${ARCH_ARGS[@]+"${ARCH_ARGS[@]}"})"
 
@@ -63,7 +68,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --deep --sign - "$APP" >/dev/null
+codesign --force --sign "$SIGN_IDENTITY" "$APP"
 echo "Built $APP"
 
 if [[ "$OPEN_AFTER" == true ]]; then
