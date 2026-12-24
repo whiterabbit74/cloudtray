@@ -86,6 +86,7 @@ final class TransfersModel {
         saveSoon()
         for job in next.jobs where job.status.isFinished && !reportedFinished.contains(job.id) {
             reportedFinished.insert(job.id)
+            if case .failed = job.status { LiveTransfers.shared.jobFailed() }
             onJobFinished?(job)
         }
     }

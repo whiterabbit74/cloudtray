@@ -8,6 +8,8 @@ final class LiveTransfers {
 
     private var models: [ObjectIdentifier: TransfersModel] = [:]
     private var activity: (any NSObjectProtocol)?
+    private var badge: String?
+    private var hasUnseenFailure = false
 
     var isEmpty: Bool { models.isEmpty }
     var hasActive: Bool { models.values.contains { $0.activeCount > 0 } }
@@ -28,6 +30,23 @@ final class LiveTransfers {
             ProcessInfo.processInfo.endActivity(running)
             activity = nil
         }
+        let label = DockBadge.label(for: models.values.flatMap(\.jobs), hasUnseenFailure: hasUnseenFailure)
+        if label != badge {
+            badge = label
+            NSApp.dockTile.badgeLabel = label
+        }
+    }
+
+    /// A failure in the background leaves a mark on the Dock icon until the app is looked at.
+    func jobFailed() {
+        guard !NSApp.isActive else { return }
+        hasUnseenFailure = true
+        update()
+    }
+
+    func appBecameActive() {
+        hasUnseenFailure = false
+        update()
     }
 
     /// Pauses and saves everything. A server that does not answer cannot hold up quitting for longer than `timeout`:
