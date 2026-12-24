@@ -107,7 +107,7 @@ public struct ObjectEnumerator: Sendable {
             let page = try await storage.listObjects(ListObjectsRequest(bucket: bucket, prefix: prefix, delimiter: nil, token: token))
             if !page.objects.isEmpty, try await !body(page.objects) { return }
             let next = page.isTruncated ? page.nextToken : nil
-            guard next != token else { throw StorageError.invalidResponse("The server returned the same listing page twice.") }
+            guard next == nil || next != token else { throw StorageError.invalidResponse("The server returned the same listing page twice.") }
             token = next
         } while token != nil
     }
