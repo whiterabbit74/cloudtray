@@ -170,7 +170,7 @@ git clone https://github.com/whiteCcinn/ccinnbucket.git
 cd ccinnbucket
 swift build                          # debug build
 swift test --skip IntegrationTests   # unit tests
-scripts/build-app.sh --open          # build dist/CcinnBucket.app and launch it
+scripts/build-app.sh --open          # build, install to /Applications and launch
 scripts/package-release.sh 1.0.0     # universal .app, .zip, .dmg and checksums in dist/
 ```
 

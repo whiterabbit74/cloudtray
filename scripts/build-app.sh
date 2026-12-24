@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Builds CcinnBucket.app (release, signed with an Apple Development certificate) into ./dist.
+# Builds CcinnBucket.app (release, signed with an Apple Development certificate) into ./dist
+# and installs it to /Applications.
 #
 #   scripts/build-app.sh                 # build dist/CcinnBucket.app for this Mac's architecture
 #   scripts/build-app.sh --universal     # Apple silicon + Intel
-#   scripts/build-app.sh --open          # build and launch
+#   scripts/build-app.sh --open          # build, install and launch
+#   scripts/build-app.sh --no-install    # leave /Applications alone (releases, CI)
 #   CCINNBUCKET_VERSION=1.2.3 scripts/build-app.sh
 set -euo pipefail
 
@@ -20,10 +22,12 @@ SIGN_IDENTITY="${CCINNBUCKET_SIGN_IDENTITY:-0FFA372448202DD74C68472287CA64547C63
 
 ARCH_ARGS=()
 OPEN_AFTER=false
+INSTALL=true
 for argument in "$@"; do
   case "$argument" in
     --universal) ARCH_ARGS=(--arch arm64 --arch x86_64) ;;
     --open) OPEN_AFTER=true ;;
+    --no-install) INSTALL=false ;;
     *) echo "unknown option: $argument" >&2; exit 1 ;;
   esac
 done
@@ -70,6 +74,22 @@ PLIST
 
 codesign --force --sign "$SIGN_IDENTITY" "$APP"
 echo "Built $APP"
+
+if [[ "$INSTALL" == true ]]; then
+  INSTALLED="/Applications/$APP_NAME.app"
+  # Never quit a running copy here: it may be transferring files.
+  if pgrep -f "^$INSTALLED/Contents/MacOS/$APP_NAME" >/dev/null; then
+    echo "error: $INSTALLED is running; quit it and build again" >&2
+    exit 1
+  fi
+  # Copy first, then swap, so a failed copy leaves the old version in place.
+  rm -rf "$INSTALLED.new"
+  ditto "$APP" "$INSTALLED.new"
+  rm -rf "$INSTALLED"
+  mv "$INSTALLED.new" "$INSTALLED"
+  APP="$INSTALLED"
+  echo "Installed $APP"
+fi
 
 if [[ "$OPEN_AFTER" == true ]]; then
   open "$APP"

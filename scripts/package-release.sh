@@ -14,7 +14,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 APP_NAME="CcinnBucket"
 
-CCINNBUCKET_VERSION="$VERSION" "$ROOT/scripts/build-app.sh" --universal
+CCINNBUCKET_VERSION="$VERSION" "$ROOT/scripts/build-app.sh" --universal --no-install
 
 cd "$DIST"
 rm -f "$APP_NAME-$VERSION.dmg" "$APP_NAME-$VERSION-macOS.zip" SHA256SUMS.txt

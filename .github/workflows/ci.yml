@@ -32,4 +32,4 @@ jobs:
         run: swift test --skip IntegrationTests
 
       - name: App bundle
-        run: scripts/build-app.sh
+        run: scripts/build-app.sh --no-install
