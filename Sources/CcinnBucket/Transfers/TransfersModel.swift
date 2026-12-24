@@ -27,7 +27,11 @@ final class TransfersModel {
         self.store = store
         let executor = StorageTransferExecutor(storage: storage, limiter: AsyncLimiter(limit: 8), partSize: partSize, partConcurrency: 4)
         queue = TransferQueue(executor: executor, maxConcurrentJobs: 3, itemConcurrency: 4)
+        LiveTransfers.shared.add(self)
     }
+
+    /// Unfinished uploads and downloads continue at the next connection.
+    var isSaved: Bool { store != nil }
 
     var jobs: [TransferJob] { snapshot.jobs }
     var activeCount: Int { snapshot.jobs.filter { !$0.status.isFinished && $0.status != .paused }.count }
@@ -78,6 +82,7 @@ final class TransfersModel {
     func refresh() async {
         let next = await queue.snapshot()
         snapshot = next
+        LiveTransfers.shared.update()
         saveSoon()
         for job in next.jobs where job.status.isFinished && !reportedFinished.contains(job.id) {
             reportedFinished.insert(job.id)
@@ -144,6 +149,7 @@ final class TransfersModel {
                 await queue.cancelAll()
             }
             await refresh()
+            LiveTransfers.shared.remove(self)
         }
         suspension = task
         return task

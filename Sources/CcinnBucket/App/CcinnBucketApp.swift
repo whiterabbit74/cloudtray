@@ -57,7 +57,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UpdateController.shared.scheduleAutomaticCheck()
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        !WindowKeeper.showHidden()
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !LiveTransfers.shared.isEmpty else { return .terminateNow }
+        // Logging out, restarting and shutting down are not held up by a question: transfers continue later anyway.
+        let isSystemQuit = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
+        guard isSystemQuit || SnapshotTool.isRequested || LiveTransfers.shared.confirmInterruptingAll(action: "Quit") else {
+            return .terminateCancel
+        }
+        Task {
+            await LiveTransfers.shared.suspendAll()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         PreviewLoader.cleanUp()
@@ -99,7 +117,10 @@ struct RootView: View {
         .focusedSceneValue(\.windowSession, session)
         .navigationTitle(windowTitle)
         .presentsSoftwareUpdates()
-        .onDisappear { session.disconnect() }
+        .background(WindowReader { window in
+            WindowKeeper.attach(to: window, hasActiveTransfers: { (session.workspace?.transfers.activeCount ?? 0) > 0 },
+                                onClose: { session.disconnect() })
+        })
         .task {
             if let request, session.connect(request, store: store) { return }
             // A window without a request, or one macOS restored (its request has no handoff): launch arguments apply to
@@ -553,7 +574,11 @@ struct AppCommands: Commands {
             }
             .disabled(session == nil || isModalOpen)
             Divider()
-            Button("Disconnect") { session?.disconnect() }
+            Button("Disconnect") {
+                if let session, LiveTransfers.confirmInterrupting(session.workspace.map { [$0.transfers] } ?? [], action: "Disconnect") {
+                    session.disconnect()
+                }
+            }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(workspace == nil)
         }
