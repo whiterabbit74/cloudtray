@@ -90,6 +90,8 @@ Each release lists SHA-256 checksums in `SHA256SUMS.txt`.
 
 ### Updating
 
+> Updates are turned off in this build (`UpdateController.isEnabled`): the author's releases would replace local changes. With them turned on:
+
 Choose **CcinnBucket → Check for Updates…**. If a newer release exists, CcinnBucket shows what's new. **Download & Open** saves the disk image to your Downloads folder, checks it against the release's `SHA256SUMS.txt`, and opens it. Quit CcinnBucket, then drag the new version onto **Applications**.
 
 CcinnBucket also checks quietly once a day; turn this off in **Settings → General → Updates**. The check contacts only GitHub's public releases API, and you can **Skip This Version**.

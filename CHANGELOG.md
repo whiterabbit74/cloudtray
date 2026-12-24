@@ -5,6 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Unfinished uploads and downloads survive quitting, crashes and power loss: they continue from the parts already transferred the next time you connect to the account. Paused and failed transfers come back paused. Copies, moves and deletions are not continued.
+- The Dock icon shows how many files are still to be transferred, or **!** when a transfer failed in the background.
+- Quitting or disconnecting during a transfer asks first. The Mac does not go to sleep by itself while files are transferred.
+
+### Changed
+
+- Closing the last window, or one with running transfers, hides it: the app stays in the Dock, transfers continue, and a click on the Dock icon brings the window back.
+- Updates from the original project's releases are turned off in this build.
+
+### Fixed
+
+- An upload could replace an existing object without asking when the check for it failed.
+- Downloading, deleting, copying or moving a folder failed when its listing fit on one page.
+
 ## [1.4.0] - 2026-11-29
 
 ### Added

@@ -154,6 +154,12 @@ public actor TransferStore {
         guard !jobs.isEmpty else {
             if lastSaved != nil { unlink(file(id.uuidString).path) }
             lastSaved = nil
+            // The lock goes too: an app that is killed while idle would leave it behind forever.
+            if descriptor >= 0 {
+                unlink(lock(id.uuidString).path)
+                Darwin.close(descriptor)
+                descriptor = -1
+            }
             return
         }
         let encoder = JSONEncoder()
@@ -178,7 +184,6 @@ public actor TransferStore {
         guard !isClosed else { return }
         isClosed = true
         if descriptor >= 0 {
-            if lastSaved == nil { unlink(lock(id.uuidString).path) }
             Darwin.close(descriptor)
             descriptor = -1
         }
