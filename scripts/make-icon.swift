@@ -10,30 +10,14 @@ guard arguments.count >= 2 else {
 let outputDirectory = URL(fileURLWithPath: arguments[1])
 try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 
-/// Bucket rim (ring) and three stacked "object" bands, matching `BucketGlyph` in the app.
-func bucketPath(in rect: NSRect) -> NSBezierPath {
-    let path = NSBezierPath()
-    path.windingRule = .evenOdd
-    let w = rect.width, h = rect.height, x = rect.minX
-    // AppKit's origin is bottom-left: convert "top" fractions with y(t) = maxY - t * h.
-    func y(_ t: CGFloat) -> CGFloat { rect.maxY - t * h }
-    let rim = NSRect(x: x + w * 0.04, y: y(0.30), width: w * 0.92, height: h * 0.22)
-    path.appendOval(in: rim)
-    path.appendOval(in: rim.insetBy(dx: w * 0.07, dy: h * 0.035))
-    let bands: [(CGFloat, CGFloat, CGFloat)] = [(0.30, 0.50, 0.10), (0.53, 0.72, 0.15), (0.75, 0.94, 0.20)]
-    for (top, bottom, inset) in bands {
-        let topInset = inset - 0.02
-        let band = NSBezierPath()
-        band.move(to: NSPoint(x: x + w * topInset, y: y(top)))
-        band.line(to: NSPoint(x: x + w * (1 - topInset), y: y(top)))
-        band.line(to: NSPoint(x: x + w * (1 - inset - 0.02), y: y(bottom)))
-        band.curve(to: NSPoint(x: x + w * (inset + 0.02), y: y(bottom)),
-                   controlPoint1: NSPoint(x: x + w * 0.66, y: y(bottom + 0.035)),
-                   controlPoint2: NSPoint(x: x + w * 0.34, y: y(bottom + 0.035)))
-        band.close()
-        path.append(band)
-    }
-    return path
+/// A fat arrow with rounded corners in the 1024-point icon grid (y grows downwards), matching `ArrowsGlyph` in the app.
+func arrow(x: CGFloat, up: Bool) -> CGPath {
+    let side: CGFloat = up ? 1 : -1
+    let points: [(CGFloat, CGFloat)] = [(0, -250), (190, -40), (82, -40), (82, 250), (-82, 250), (-82, -40), (-190, -40)]
+    let path = CGMutablePath()
+    path.addLines(between: points.map { CGPoint(x: x + $0.0, y: 512 + side * $0.1) })
+    path.closeSubpath()
+    return path.union(path.copy(strokingWithWidth: 56, lineCap: .round, lineJoin: .round, miterLimit: 10))
 }
 
 func renderIcon(pixels: Int) -> Data? {
@@ -57,44 +41,26 @@ func renderIcon(pixels: Int) -> Data? {
     shadow.shadowOffset = NSSize(width: 0, height: -12 * scale)
     NSGraphicsContext.saveGraphicsState()
     shadow.set()
-    NSColor(srgbRed: 0.02, green: 0.25, blue: 0.48, alpha: 1).setFill()
+    NSColor(srgbRed: 1, green: 0.89, blue: 0.74, alpha: 1).setFill()
     shape.fill()
     NSGraphicsContext.restoreGraphicsState()
 
-    // "Lagoon sky" gradient.
-    NSGradient(colors: [
-        NSColor(srgbRed: 0.22, green: 0.74, blue: 0.97, alpha: 1),
-        NSColor(srgbRed: 0.01, green: 0.52, blue: 0.78, alpha: 1),
-        NSColor(srgbRed: 0.04, green: 0.22, blue: 0.45, alpha: 1),
-    ], atLocations: [0, 0.55, 1], colorSpace: .sRGB)?.draw(in: shape, angle: -55)
+    // Warm cream background.
+    NSGradient(starting: NSColor(srgbRed: 1, green: 0.965, blue: 0.902, alpha: 1),
+               ending: NSColor(srgbRed: 1, green: 0.89, blue: 0.741, alpha: 1))?.draw(in: shape, angle: -90)
 
-    // Soft top highlight and subtle "data ripples".
-    NSGraphicsContext.saveGraphicsState()
-    shape.addClip()
-    NSGradient(colors: [NSColor.white.withAlphaComponent(0.22), NSColor.white.withAlphaComponent(0)])?
-        .draw(in: NSRect(x: body.minX, y: body.midY, width: body.width, height: body.height / 2), angle: -90)
-    for ring in 0..<3 {
-        let inset = CGFloat(ring) * 90 * scale
-        let ringRect = NSRect(x: body.midX - 140 * scale - (420 * scale - inset), y: body.midY - 220 * scale - (420 * scale - inset),
-                              width: 2 * (420 * scale - inset), height: 2 * (420 * scale - inset))
-        let path = NSBezierPath(ovalIn: ringRect)
-        path.lineWidth = 10 * scale
-        NSColor.white.withAlphaComponent(0.06).setStroke()
-        path.stroke()
+    // Upload and download arrows; a third colour where they cross.
+    guard let context = NSGraphicsContext.current?.cgContext else { return nil }
+    context.translateBy(x: 0, y: CGFloat(pixels))
+    context.scaleBy(x: scale, y: -scale)
+    let up = arrow(x: 400, up: true), down = arrow(x: 624, up: false)
+    for (path, color) in [(up, NSColor(srgbRed: 1, green: 0.294, blue: 0.18, alpha: 1)),
+                          (down, NSColor(srgbRed: 0.169, green: 0.314, blue: 1, alpha: 1)),
+                          (up.intersection(down), NSColor(srgbRed: 0.541, green: 0.122, blue: 0.878, alpha: 1))] {
+        context.addPath(path)
+        context.setFillColor(color.cgColor)
+        context.fillPath()
     }
-    NSGraphicsContext.restoreGraphicsState()
-
-    // Bucket glyph.
-    let glyphShadow = NSShadow()
-    glyphShadow.shadowColor = NSColor.black.withAlphaComponent(0.25)
-    glyphShadow.shadowBlurRadius = 18 * scale
-    glyphShadow.shadowOffset = NSSize(width: 0, height: -8 * scale)
-    NSGraphicsContext.saveGraphicsState()
-    glyphShadow.set()
-    NSColor.white.withAlphaComponent(0.96).setFill()
-    let glyphSize = 470 * scale
-    bucketPath(in: NSRect(x: body.midX - glyphSize / 2, y: body.midY - glyphSize / 2 - 18 * scale, width: glyphSize, height: glyphSize)).fill()
-    NSGraphicsContext.restoreGraphicsState()
     return bitmap.representation(using: .png, properties: [:])
 }
 

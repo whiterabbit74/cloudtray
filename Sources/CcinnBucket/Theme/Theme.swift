@@ -264,41 +264,42 @@ struct AppLogo: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.22, green: 0.74, blue: 0.97), Color(red: 0.01, green: 0.40, blue: 0.70),
-                                              Color(red: 0.05, green: 0.20, blue: 0.42)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-            BucketGlyph()
-                .fill(.white.opacity(0.95), style: FillStyle(eoFill: true))
-                .frame(width: size * 0.56, height: size * 0.56)
-                .offset(y: size * 0.03)
-                .shadow(color: .black.opacity(0.25), radius: size * 0.04, y: size * 0.02)
+                .fill(LinearGradient(colors: [Color(red: 1, green: 0.965, blue: 0.902), Color(red: 1, green: 0.89, blue: 0.741)],
+                                     startPoint: .top, endPoint: .bottom))
+            ArrowsGlyph(part: .up).fill(Color(red: 1, green: 0.294, blue: 0.18))
+            ArrowsGlyph(part: .down).fill(Color(red: 0.169, green: 0.314, blue: 1))
+            ArrowsGlyph(part: .crossing).fill(Color(red: 0.541, green: 0.122, blue: 0.878))
         }
         .frame(width: size, height: size)
         .shadow(color: .black.opacity(0.15), radius: size * 0.08, y: size * 0.04)
     }
 }
 
-/// Bucket outline with stacked "object" bands, shared by the logo and the icon script.
-struct BucketGlyph: Shape {
+/// The upload and download arrows of the app icon and the place where they cross (same geometry as `scripts/make-icon.swift`).
+struct ArrowsGlyph: Shape {
+    enum Part { case up, down, crossing }
+    let part: Part
+
+    private static let up = Path(arrow(x: 400, side: 1))
+    private static let down = Path(arrow(x: 624, side: -1))
+    private static let crossing = up.intersection(down)
+
+    /// In the icon's 1024-point grid, where the tile covers 100...924.
+    private static func arrow(x: CGFloat, side: CGFloat) -> CGPath {
+        let points: [(CGFloat, CGFloat)] = [(0, -250), (190, -40), (82, -40), (82, 250), (-82, 250), (-82, -40), (-190, -40)]
+        let path = CGMutablePath()
+        path.addLines(between: points.map { CGPoint(x: x + $0.0, y: 512 + side * $0.1) })
+        path.closeSubpath()
+        return path.union(path.copy(strokingWithWidth: 56, lineCap: .round, lineJoin: .round, miterLimit: 10))
+    }
+
     func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let w = rect.width, h = rect.height, x = rect.minX, y = rect.minY
-        // Rim (ellipse ring).
-        let rim = CGRect(x: x + w * 0.04, y: y + h * 0.08, width: w * 0.92, height: h * 0.22)
-        path.addEllipse(in: rim)
-        path.addEllipse(in: rim.insetBy(dx: w * 0.07, dy: h * 0.035))
-        // Body: three bands narrowing downwards (objects stacked in the bucket).
-        let bands: [(CGFloat, CGFloat, CGFloat)] = [(0.30, 0.50, 0.10), (0.53, 0.72, 0.15), (0.75, 0.94, 0.20)]
-        for (top, bottom, inset) in bands {
-            let topInset = inset - 0.02
-            var band = Path()
-            band.move(to: CGPoint(x: x + w * topInset, y: y + h * top))
-            band.addLine(to: CGPoint(x: x + w * (1 - topInset), y: y + h * top))
-            band.addLine(to: CGPoint(x: x + w * (1 - inset - 0.02), y: y + h * bottom))
-            band.addQuadCurve(to: CGPoint(x: x + w * (inset + 0.02), y: y + h * bottom), control: CGPoint(x: x + w * 0.5, y: y + h * (bottom + 0.05)))
-            band.closeSubpath()
-            path.addPath(band)
+        let path = switch part {
+        case .up: Self.up
+        case .down: Self.down
+        case .crossing: Self.crossing
         }
-        return path
+        let scale = rect.width / 824
+        return path.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: scale, y: scale).translatedBy(x: -100, y: -100))
     }
 }

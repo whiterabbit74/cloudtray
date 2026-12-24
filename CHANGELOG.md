@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- New app icon: two arrows, up and down.
 - Closing the last window, or one with running transfers, hides it: the app stays in the Dock, transfers continue, and a click on the Dock icon brings the window back.
 - Updates from the original project's releases are turned off in this build.
 
