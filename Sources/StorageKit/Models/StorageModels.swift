@@ -312,7 +312,7 @@ public struct ObjectMetadata: Sendable, Hashable {
 }
 
 /// Headers to set when writing an object (PUT, CreateMultipartUpload, CopyObject with REPLACE).
-public struct ObjectWriteOptions: Sendable, Hashable {
+public struct ObjectWriteOptions: Sendable, Hashable, Codable {
     public var contentType: String?
     public var cacheControl: String?
     public var contentDisposition: String?

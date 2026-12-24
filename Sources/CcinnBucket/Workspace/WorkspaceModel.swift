@@ -36,14 +36,16 @@ final class WorkspaceModel {
     private var toastTask: Task<Void, Never>?
     private var bucketsTask: Task<Void, Never>?
 
-    init(account: StorageAccount, credentials: SigningCredentials, client: ObjectStorageClient, storage: any ObjectStorage, buckets: [BucketInfo]) {
+    init(account: StorageAccount, credentials: SigningCredentials, client: ObjectStorageClient, storage: any ObjectStorage, buckets: [BucketInfo],
+         transferStore: TransferStore?) {
         self.account = account
         self.credentials = credentials
         self.client = client
         self.storage = storage
         self.buckets = buckets.sorted { $0.name < $1.name }
-        transfers = TransfersModel(storage: storage, partSize: account.partSizeBytes)
+        transfers = TransfersModel(storage: storage, partSize: account.partSizeBytes, store: transferStore)
         transfers.onJobFinished = { [weak self] job in self?.transferFinished(job) }
+        Task { await restoreTransfers() }
     }
 
     var isReadOnly: Bool { account.isReadOnly || storage.isReadOnly }
@@ -121,6 +123,13 @@ final class WorkspaceModel {
     }
 
     // MARK: Transfers
+
+    private func restoreTransfers() async {
+        let count = await transfers.restore()
+        guard count > 0 else { return }
+        showTransfers = true
+        showToast(count == 1 ? "Restored 1 unfinished transfer" : "Restored \(count.formatted()) unfinished transfers")
+    }
 
     private func transferFinished(_ job: TransferJob) {
         if case .failed = job.status {

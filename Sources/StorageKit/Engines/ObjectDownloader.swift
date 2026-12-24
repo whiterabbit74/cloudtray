@@ -43,6 +43,15 @@ public struct ObjectDownloader: Sendable {
         destination.deletingLastPathComponent().appendingPathComponent(destination.lastPathComponent + sidecarSuffix)
     }
 
+    /// Bytes of an interrupted download that are already on disk, according to its sidecar.
+    public static func resumableBytes(for destination: URL) -> Int64 {
+        guard let data = try? Data(contentsOf: sidecarURL(for: destination)), data.count < 4 << 20,
+              let saved = try? JSONDecoder().decode(DownloadCheckpoint.self, from: data),
+              (0...maximumObjectSize).contains(saved.size) else { return 0 }
+        let chunks = PartPlan.chunks(totalSize: saved.size, chunkSize: saved.chunkSize)
+        return Set(saved.completed).reduce(Int64(0)) { chunks.indices.contains($1) ? $0 + chunks[$1].length : $0 }
+    }
+
     /// Larger sizes reported by a server are treated as bogus (protects allocation and arithmetic).
     public static let maximumObjectSize: Int64 = 50 << 40
 

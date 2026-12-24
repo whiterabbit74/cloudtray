@@ -77,8 +77,11 @@ final class WindowSession {
                 let opened = try await AccountOpener.open(account: account, credentials: credentials)
                 guard !Task.isCancelled else { return }
                 store.markConnected(account.id)
+                // Only saved accounts can be connected again, so only their transfers are kept.
+                let transferStore = store.account(id: account.id).map { TransferStore(directory: store.repository.directory, account: $0) }
                 let workspace = WorkspaceModel(account: account, credentials: credentials, client: opened.client,
-                                               storage: opened.storage, buckets: opened.buckets)
+                                               storage: opened.storage, buckets: opened.buckets,
+                                               transferStore: transferStore)
                 self.phase = .connected(workspace)
                 then?(workspace)
             } catch {

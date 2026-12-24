@@ -57,6 +57,7 @@ final class AccountStore {
     func delete(_ account: StorageAccount) {
         accounts.removeAll { $0.id == account.id }
         try? repository.delete(account)
+        TransferStore.removeAll(in: repository.directory, accountID: account.id)
         try? persist()
     }
 

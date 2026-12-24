@@ -195,6 +195,10 @@ enum LaunchArguments {
         var credentials: SigningCredentials?
         if let name = value("--account") {
             account = store.accounts.first { $0.displayName == name }
+            // Accounts in an isolated `--data-dir` have no stored secret after a relaunch.
+            if let account, let secret = value("--secret-key") {
+                credentials = SigningCredentials(accessKeyID: account.accessKeyID, secretAccessKey: secret)
+            }
         } else if let endpoint = value("--connect") {
             let kind = value("--kind").flatMap { raw in AccountKind.allCases.first { $0.rawValue.lowercased() == raw.lowercased() } } ?? .minio
             var ephemeral = StorageAccount(kind: kind, name: value("--name") ?? (StorageEndpoint(string: endpoint)?.host ?? endpoint),

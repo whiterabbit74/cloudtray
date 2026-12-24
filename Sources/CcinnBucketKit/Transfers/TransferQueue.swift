@@ -34,7 +34,7 @@ public struct TransferItem: Sendable, Hashable, Identifiable {
     }
 }
 
-public enum TransferDirection: String, Sendable, Hashable, CaseIterable {
+public enum TransferDirection: String, Sendable, Hashable, CaseIterable, Codable {
     case upload
     case download
     case copy
@@ -74,6 +74,8 @@ public struct TransferJob: Sendable, Hashable, Identifiable {
     public var transferredBytes: Int64
     public var totalItems: Int
     public var completedItems: Int
+    /// Items of an active job still to be transferred (failed ones are not waited for).
+    public var remainingItems = 0
     public var failures: [TransferFailure]
     public var bytesPerSecond: Double
     public var currentItem: String?
@@ -126,6 +128,9 @@ public actor TransferQueue {
             private(set) var total: Int64 = 0
             var checkpoints: [UUID: UploadCheckpoint] = [:]
             var current: String?
+            /// Items finished so far, also while the job is still running.
+            var completed = Set<UUID>()
+            var failedCount = 0
 
             mutating func set(_ id: UUID, _ bytes: Int64) {
                 total &+= bytes &- (itemBytes[id] ?? 0)
@@ -152,6 +157,8 @@ public actor TransferQueue {
         var box = Box()
         var meter = ThroughputMeter()
         var stopReason: TransferStatus?
+        /// Stopped by `suspendAll` rather than by the user: continues by itself when restored.
+        var isSuspended = false
     }
 
     private let executor: any TransferExecutor
@@ -202,6 +209,7 @@ public actor TransferQueue {
         guard var state = jobs[id], state.job.status == .paused else { return }
         state.job.status = .queued
         state.stopReason = nil
+        state.isSuspended = false
         jobs[id] = state
         schedule()
     }
@@ -254,6 +262,65 @@ public actor TransferQueue {
 
     public func cancelAll() { for id in order { cancel(id) } }
 
+    // MARK: Saving and restoring
+
+    /// Uploads and downloads that are not finished, as saved between launches. Copies, moves and deletions are left
+    /// out: repeating them later, unattended, could touch objects that changed in the meantime.
+    public func unfinishedJobs() -> [SavedTransferJob] {
+        order.compactMap { id in
+            guard let state = jobs[id] else { return nil }
+            let continues: Bool
+            switch state.job.status {
+            case .queued, .running: continues = true
+            case .paused: continues = state.isSuspended
+            case .failed: continues = false
+            case .completed, .cancelled: return nil
+            }
+            let (completed, checkpoints) = state.box.state.withLock { ($0.completed, $0.checkpoints) }
+            let items = state.items.compactMap { item -> SavedTransferJob.Item? in
+                guard !completed.contains(item.id) else { return nil }
+                return SavedTransferJob.Item(item, checkpoint: checkpoints[item.id])
+            }
+            guard !items.isEmpty else { return nil }
+            return SavedTransferJob(title: state.job.title, subtitle: state.job.subtitle, direction: state.job.direction,
+                                    continues: continues, createdAt: state.job.createdAt, items: items)
+        }
+    }
+
+    /// Adds saved jobs: those that were running continue, the others wait paused.
+    public func restore(_ saved: [SavedTransferJob]) {
+        for record in saved {
+            let id = UUID()
+            let box = Box()
+            var items: [TransferItem] = []
+            for entry in record.items {
+                let item = entry.item
+                items.append(item)
+                box.state.withLock { shared in
+                    shared.checkpoints[item.id] = entry.checkpoint
+                    shared.set(item.id, min(item.size, entry.transferredBytes))
+                }
+            }
+            let job = TransferJob(id: id, title: record.title, subtitle: record.subtitle, direction: record.direction,
+                                  status: record.continues ? .queued : .paused, totalBytes: items.reduce(0) { $0 &+ $1.size },
+                                  transferredBytes: 0, totalItems: items.count, completedItems: 0, failures: [], bytesPerSecond: 0,
+                                  currentItem: nil, createdAt: record.createdAt, finishedAt: nil)
+            jobs[id] = JobState(job: job, items: items, box: box)
+            order.append(id)
+        }
+        schedule()
+    }
+
+    /// Pauses everything and returns once no transfer is running any more, so `unfinishedJobs()` is final.
+    public func suspendAll() async {
+        for id in order {
+            guard let status = jobs[id]?.job.status, status == .running || status == .queued else { continue }
+            if jobs[id]?.stopReason == nil { jobs[id]?.isSuspended = true }
+            if jobs[id]?.stopReason != .cancelled { pause(id) }
+        }
+        for task in jobs.values.compactMap(\.task) { await task.value }
+    }
+
     // MARK: Observation
 
     public func job(_ id: UUID) -> TransferJob? {
@@ -283,9 +350,12 @@ public actor TransferQueue {
     private func materialize(_ state: JobState) -> TransferJob {
         var job = state.job
         job.transferredBytes = min(job.totalBytes, max(0, state.box.total))
-        job.completedItems = state.done.count
+        let (completed, failed, current) = state.box.state.withLock { ($0.completed.count, $0.failedCount, $0.current) }
+        job.completedItems = completed
+        let isActive = job.status == .running || job.status == .queued
+        job.remainingItems = isActive ? max(0, job.totalItems - completed - failed) : 0
         job.bytesPerSecond = job.status == .running ? state.meter.bytesPerSecond : 0
-        job.currentItem = job.status == .running ? state.box.state.withLock { $0.current } : nil
+        job.currentItem = job.status == .running ? current : nil
         return job
     }
 
@@ -299,7 +369,10 @@ public actor TransferQueue {
             state.stopReason = nil
             let pending = state.items.filter { !state.done.contains($0.id) }
             let box = state.box
-            box.state.withLock { shared in for item in pending { shared.set(item.id, 0) } }
+            box.state.withLock { shared in
+                shared.failedCount = 0
+                for item in pending { shared.set(item.id, 0) }
+            }
             let executor = executor
             let concurrency = itemConcurrency
             state.task = Task { [weak self] in
@@ -338,11 +411,13 @@ public actor TransferQueue {
                         box.state.withLock { shared in
                             shared.set(item.id, item.size)
                             shared.checkpoints[item.id] = nil
+                            shared.completed.insert(item.id)
                         }
                         return (item.id, .done)
                     } catch {
                         let wrapped = StorageError.wrap(error)
                         if wrapped.isCancellation || Task.isCancelled { return (item.id, .stopped) }
+                        box.state.withLock { $0.failedCount += 1 }
                         return (item.id, .failed(wrapped.description))
                     }
                 }
