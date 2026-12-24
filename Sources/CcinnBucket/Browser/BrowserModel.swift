@@ -51,7 +51,8 @@ final class BrowserModel {
     struct UploadConflict: Identifiable {
         let id = UUID()
         var entries: [UploadEntry]
-        var existing: Set<String>
+        var destination: String
+        var check: UploadConflictCheck
     }
 
     /// A request for the table of the column `prefix` to take keyboard focus (a new nonce each time).
@@ -737,48 +738,23 @@ final class BrowserModel {
                 self.toast("Nothing to upload (hidden files and links are skipped).")
                 return
             }
-            let existing = try await self.existingKeys(for: entries, under: destination)
-            if existing.isEmpty {
+            let check = try await UploadConflictCheck.run(keys: entries.map(\.key), under: destination, bucket: self.bucket, storage: self.storage)
+            if check.isClear {
                 await self.enqueueUpload(entries, destination: destination)
             } else {
-                self.pendingUploadConflict = UploadConflict(entries: entries, existing: existing)
+                self.pendingUploadConflict = UploadConflict(entries: entries, destination: destination, check: check)
             }
         }
-    }
-
-    /// Keys of `entries` that already exist (checked with HEAD for few files, a bounded listing otherwise).
-    private func existingKeys(for entries: [UploadEntry], under destination: String) async throws -> Set<String> {
-        let wanted = Set(entries.map(\.key))
-        if entries.count <= 20 {
-            var found = Set<String>()
-            for entry in entries {
-                if (try? await storage.headObject(bucket: bucket, key: entry.key, versionID: nil)) != nil { found.insert(entry.key) }
-            }
-            return found
-        }
-        var found = Set<String>()
-        var seen = 0
-        let roots = Set(entries.map { entry -> String in
-            let relative = entry.key.dropFirst(destination.count)
-            if let slash = relative.firstIndex(of: "/") { return destination + relative[...slash] }
-            return destination
-        })
-        for root in roots {
-            try await forEachPage(prefix: root) { page in
-                for object in page where wanted.contains(object.key) { found.insert(object.key) }
-                seen += page.count
-                return seen < 200_000
-            }
-        }
-        return found
     }
 
     func resolveUploadConflict(replace: Bool) {
         guard let conflict = pendingUploadConflict else { return }
         pendingUploadConflict = nil
-        let entries = replace ? conflict.entries : conflict.entries.filter { !conflict.existing.contains($0.key) }
+        let entries = replace ? conflict.entries : conflict.entries.filter {
+            !conflict.check.existing.contains($0.key) && !conflict.check.unverified.contains($0.key)
+        }
         guard !entries.isEmpty else { return }
-        Task { await enqueueUpload(entries, destination: prefix) }
+        Task { await enqueueUpload(entries, destination: conflict.destination) }
     }
 
     private func enqueueUpload(_ entries: [UploadEntry], destination: String) async {

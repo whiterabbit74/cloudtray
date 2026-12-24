@@ -47,18 +47,33 @@ struct BrowserView: View {
         .confirmationDialog(uploadConflictTitle, isPresented: Binding(get: { model.pendingUploadConflict != nil },
                                                                        set: { if !$0 { model.pendingUploadConflict = nil } }),
                             titleVisibility: .visible) {
-            Button("Replace") { model.resolveUploadConflict(replace: true) }
-            Button("Skip Existing") { model.resolveUploadConflict(replace: false) }
+            Button(model.pendingUploadConflict?.check.existing.isEmpty == true ? "Upload Anyway" : "Replace") { model.resolveUploadConflict(replace: true) }
+            Button(model.pendingUploadConflict?.check.unverified.isEmpty == false ? "Skip These" : "Skip Existing") { model.resolveUploadConflict(replace: false) }
             Button("Cancel", role: .cancel) { model.pendingUploadConflict = nil }
         } message: {
-            Text("Objects with the same keys already exist in \(model.bucket)/\(model.prefix).")
+            Text(uploadConflictMessage)
         }
     }
 
     private var uploadConflictTitle: String {
         guard let conflict = model.pendingUploadConflict else { return "" }
-        return conflict.existing.count == 1 ? "Replace “\(ObjectPath.lastComponent(of: conflict.existing.first ?? ""))”?"
-            : "Replace \(conflict.existing.count.formatted()) existing objects?"
+        let existing = conflict.check.existing
+        if existing.isEmpty { return "Upload without checking for existing objects?" }
+        return existing.count == 1 ? "Replace “\(ObjectPath.lastComponent(of: existing.first ?? ""))”?"
+            : "Replace \(existing.count.formatted()) existing objects?"
+    }
+
+    private var uploadConflictMessage: String {
+        guard let conflict = model.pendingUploadConflict else { return "" }
+        let place = "\(model.bucket)/\(conflict.destination)"
+        var parts: [String] = []
+        if !conflict.check.existing.isEmpty { parts.append("Objects with the same keys already exist in \(place).") }
+        let unverified = conflict.check.unverified.count
+        if unverified > 0 {
+            parts.append("Could not check whether \(unverified == 1 ? "1 file is" : "\(unverified.formatted()) files are") already in \(place). "
+                + "Objects with the same keys would be replaced.")
+        }
+        return parts.joined(separator: " ")
     }
 
     /// Loading, error and empty states of the list.

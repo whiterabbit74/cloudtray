@@ -19,6 +19,8 @@ final class FakeStorage: ObjectStorage {
     struct State: Sendable {
         var buckets: [String: [String: Object]] = [:]
         var calls: [String] = []
+        /// Error every HeadObject answers with.
+        var headError: StorageError?
     }
 
     let state = OSAllocatedUnfairLock(initialState: State())
@@ -119,6 +121,7 @@ final class FakeStorage: ObjectStorage {
     }
 
     func headObject(bucket: String, key: String, versionID: String?) async throws -> ObjectMetadata {
+        if let error = state.withLock({ $0.headError }) { throw error }
         record("headObject")
         let stored = try object(bucket, key)
         var metadata = ObjectMetadata(key: key, size: Int64(stored.data.count), eTag: stored.eTag, lastModified: stored.lastModified,
