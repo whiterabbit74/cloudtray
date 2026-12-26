@@ -66,7 +66,7 @@ final class FakeStorage: ObjectStorage {
     }
 
     var capabilities: StorageCapabilities {
-        StorageCapabilities(provider: .s3, storageClasses: ["STANDARD"], defaultStorageClass: "STANDARD", maxSingleCopySize: 5 << 30, maxPresignExpiry: 604_800)
+        StorageCapabilities(features: .objectStore, uriScheme: "s3", storageClasses: ["STANDARD"], defaultStorageClass: "STANDARD", maxSingleCopySize: 5 << 30, maxPresignExpiry: 604_800)
     }
 
     var isReadOnly: Bool { false }
@@ -180,7 +180,7 @@ final class FakeStorage: ObjectStorage {
         return try object(bucket, key).tags
     }
     func putObjectTags(bucket: String, key: String, versionID: String?, tags: [ObjectTag]) async throws { record("putObjectTags") }
-    func createMultipartUpload(bucket: String, key: String, options: ObjectWriteOptions) async throws -> String { "u" }
+    func createMultipartUpload(bucket: String, key: String, options: ObjectWriteOptions, layout: UploadLayout?) async throws -> String { "u" }
     func uploadPart(bucket: String, key: String, uploadID: String, partNumber: Int, body: Data, progress: TransferProgressHandler?) async throws -> UploadedPart {
         UploadedPart(partNumber: partNumber, eTag: "e", size: Int64(body.count))
     }

@@ -1,5 +1,6 @@
 import Foundation
 
+/// The API dialect of an object store; services with their own API (drives) are not listed here.
 public enum StorageProvider: String, Codable, Sendable, Hashable, CaseIterable {
     /// Amazon S3 and S3-compatible services (MinIO, R2, Ceph RGW, Wasabi, COS S3 API, …).
     case s3

@@ -4,30 +4,22 @@ import Observation
 import StorageKit
 import StorageSigning
 
-/// Builds a storage client for an account (read-only accounts are wrapped so mutations are refused).
+/// Connects an account.
 enum AccountOpener {
     struct Opened: Sendable {
-        let client: ObjectStorageClient
         let storage: any ObjectStorage
         let buckets: [BucketInfo]
     }
 
-    static func makeClient(account: StorageAccount, credentials: SigningCredentials) throws -> (ObjectStorageClient, any ObjectStorage) {
-        let configuration = try account.storageConfiguration()
-        let client = ObjectStorageClient(configuration: configuration, credentials: credentials, transport: URLSessionTransport())
-        let storage: any ObjectStorage = account.isReadOnly ? ReadOnlyStorage(client) : client
-        return (client, storage)
-    }
-
     /// Connects by listing buckets; when listing is denied but a default bucket is set, checks that bucket instead.
     static func open(account: StorageAccount, credentials: SigningCredentials) async throws -> Opened {
-        let (client, storage) = try makeClient(account: account, credentials: credentials)
+        let storage = try account.makeStorage(credentials: credentials)
         do {
             let buckets = try await storage.listBuckets()
-            return Opened(client: client, storage: storage, buckets: buckets)
+            return Opened(storage: storage, buckets: buckets)
         } catch let error as StorageError where error.isAccessDenied && !account.defaultBucket.isEmpty {
             try await storage.headBucket(account.defaultBucket)
-            return Opened(client: client, storage: storage, buckets: [BucketInfo(name: account.defaultBucket)])
+            return Opened(storage: storage, buckets: [BucketInfo(name: account.defaultBucket)])
         }
     }
 }
@@ -79,8 +71,7 @@ final class WindowSession {
                 store.markConnected(account.id)
                 // Only saved accounts can be connected again, so only their transfers are kept.
                 let transferStore = store.account(id: account.id).map { TransferStore(directory: store.repository.directory, account: $0) }
-                let workspace = WorkspaceModel(account: account, credentials: credentials, client: opened.client,
-                                               storage: opened.storage, buckets: opened.buckets,
+                let workspace = WorkspaceModel(account: account, credentials: credentials, storage: opened.storage, buckets: opened.buckets,
                                                transferStore: transferStore)
                 self.phase = .connected(workspace)
                 then?(workspace)

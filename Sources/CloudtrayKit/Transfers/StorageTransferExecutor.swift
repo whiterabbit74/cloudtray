@@ -29,6 +29,9 @@ public struct StorageTransferExecutor: TransferExecutor {
         case let .download(bucket, key, versionID, destination):
             try await ObjectDownloader(storage: storage, limiter: limiter, chunkSize: downloadChunkSize, concurrency: partConcurrency)
                 .download(bucket: bucket, key: key, versionID: versionID, to: destination, progress: progress)
+        case let .copy(request, size, deleteSource: true) where storage.capabilities.supports(.nativeFolders):
+            try await storage.moveObject(request)
+            progress(size ?? 0)
         case let .copy(request, size, deleteSource):
             _ = try await ServerSideCopier(storage: storage, concurrency: partConcurrency).copy(request, knownSize: size, progress: progress)
             let sameObject = request.sourceBucket == request.destinationBucket && request.sourceKey == request.destinationKey

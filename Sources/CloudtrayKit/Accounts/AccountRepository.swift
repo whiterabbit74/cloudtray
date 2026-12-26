@@ -148,9 +148,11 @@ public final class AccountRepository: Sendable {
 
     /// Signing credentials for an account, or nil when no secret is stored.
     public func credentials(for account: StorageAccount) -> SigningCredentials? {
-        guard let secret = secretAccessKey(for: account), !secret.isEmpty else { return nil }
-        return SigningCredentials(accessKeyID: account.accessKeyID.trimmingCharacters(in: .whitespaces), secretAccessKey: secret,
-                                  sessionToken: sessionToken(for: account))
+        let secret = secretAccessKey(for: account) ?? ""
+        let token = sessionToken(for: account)
+        // Signing in on the service's website leaves a refresh token; its client secret is optional.
+        guard account.kind.oauth == nil ? !secret.isEmpty : token?.isEmpty == false else { return nil }
+        return SigningCredentials(accessKeyID: account.accessKeyID.trimmingCharacters(in: .whitespaces), secretAccessKey: secret, sessionToken: token)
     }
 
     public func delete(_ account: StorageAccount) throws {

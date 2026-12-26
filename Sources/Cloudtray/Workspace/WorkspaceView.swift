@@ -75,18 +75,22 @@ struct WorkspaceView: View {
             Button { browser?.chooseDownloadDestination(for: selection) } label: { Label("Download", systemImage: "arrow.down.circle") }
                 .disabled(selection.isEmpty)
                 .help("Download the selection")
-            Button { if let row = selection.first { browser?.sheet = .presign(row) } } label: { Label("Share Link", systemImage: "link") }
-                .disabled(selection.count != 1 || selection.first?.isFolder == true)
-                .help("Create a presigned link")
+            if workspace.capabilities.supports(.presignedLinks) {
+                Button { if let row = selection.first { browser?.sheet = .presign(row) } } label: { Label("Share Link", systemImage: "link") }
+                    .disabled(selection.count != 1 || selection.first?.isFolder == true)
+                    .help("Create a presigned link")
+            }
             Button { browser?.requestDelete(selection) } label: { Label("Delete", systemImage: "trash") }
                 .disabled(!writable || selection.isEmpty)
                 .help("Delete the selection (⌘⌫)")
             Button { browser?.reload() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .disabled(browser == nil)
                 .help("Reload the listing (⌘R)")
-            Button { if let bucket = browser?.bucket { workspace.settingsBucket = bucket } } label: { Label("Bucket Settings", systemImage: "gearshape") }
-                .disabled(browser == nil)
-                .help("Versioning, lifecycle, CORS, policy, ACL, encryption and incomplete uploads")
+            if workspace.capabilities.supports(.bucketSettings) {
+                Button { if let bucket = browser?.bucket { workspace.settingsBucket = bucket } } label: { Label("Bucket Settings", systemImage: "gearshape") }
+                    .disabled(browser == nil)
+                    .help("Versioning, lifecycle, CORS, policy, ACL, encryption and incomplete uploads")
+            }
             Menu {
                 Button("New Window with This Connection", action: openWindowWithThisConnection)
                 Button("New Window") { openWindow(id: RootView.windowGroupID) }
@@ -194,7 +198,7 @@ private struct WorkspaceHome: View {
             }
             Text("Choose a bucket in the sidebar to browse it. Drop files on the list to upload.")
                 .foregroundStyle(.secondary)
-            if !workspace.isReadOnly {
+            if !workspace.isReadOnly, workspace.capabilities.supports(.bucketManagement) {
                 Button { workspace.isCreatingBucket = true } label: { Label("Create Bucket", systemImage: "plus") }
                     .controlSize(.large)
             }

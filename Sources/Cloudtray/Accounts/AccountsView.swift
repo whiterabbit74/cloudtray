@@ -276,9 +276,11 @@ struct AccountEditorView: View {
                     header
                     ProviderPicker(selection: Binding(get: { draft.account.kind }, set: { draft.apply(kind: $0) }))
                     Form {
-                        connectionSection
-                        if draft.account.kind.provider == .oss { ossSection }
-                        credentialsSection
+                        if let preset = draft.account.kind.accessKeys {
+                            connectionSection(preset)
+                            if preset.dialect == .oss { ossSection }
+                            credentialsSection
+                        }
                         optionsSection
                         aiAccessSection
                     }
@@ -336,19 +338,18 @@ struct AccountEditorView: View {
     }
 
     @ViewBuilder
-    private var connectionSection: some View {
-        let kind = draft.account.kind
+    private func connectionSection(_ preset: AccessKeyPreset) -> some View {
         Section("Connection") {
-            if kind.provider == .oss && draft.account.usesCustomDomain {
+            if preset.dialect == .oss && draft.account.usesCustomDomain {
                 TextField("Custom domain", text: $draft.account.endpoint, prompt: Text("https://static.example.com"))
             } else {
-                TextField(kind.requiresEndpoint ? "Endpoint" : "Endpoint (optional)", text: $draft.account.endpoint,
-                          prompt: Text(kind.endpointPlaceholder))
+                TextField(preset.requiresEndpoint ? "Endpoint" : "Endpoint (optional)", text: $draft.account.endpoint,
+                          prompt: Text(preset.endpointPlaceholder))
             }
             HStack {
-                TextField("Region", text: $draft.account.region, prompt: Text(kind.defaultRegion))
+                TextField("Region", text: $draft.account.region, prompt: Text(preset.defaultRegion))
                 Menu {
-                    ForEach(kind.suggestedRegions, id: \.self) { region in
+                    ForEach(preset.suggestedRegions, id: \.self) { region in
                         Button(region) { draft.account.region = region }
                     }
                 } label: {
@@ -357,7 +358,7 @@ struct AccountEditorView: View {
                 .menuStyle(.borderlessButton)
                 .fixedSize()
             }
-            if kind.provider == .s3 {
+            if preset.dialect == .s3 {
                 Toggle("Path-style addressing (endpoint/bucket/key)", isOn: Binding(get: { draft.account.addressing == .path },
                                                                                     set: { draft.account.addressing = $0 ? .path : .virtualHosted }))
             }
@@ -430,12 +431,17 @@ struct AccountEditorView: View {
     @ViewBuilder
     private var optionsSection: some View {
         Section("Options") {
-            TextField("Default bucket (optional)", text: $draft.account.defaultBucket, prompt: Text("Opened on connect; used when listing buckets is not allowed"))
+            if draft.account.kind.accessKeys != nil {
+                TextField("Default bucket (optional)", text: $draft.account.defaultBucket,
+                          prompt: Text("Opened on connect; used when listing buckets is not allowed"))
+            }
             Toggle("Read-only (refuse uploads, deletes and every other change)", isOn: $draft.account.isReadOnly)
-            Picker("List API", selection: $draft.account.listAPIVersion) {
-                Text("Automatic (V2, fall back to V1)").tag(ListAPIVersion.automatic)
-                Text("ListObjectsV2").tag(ListAPIVersion.v2)
-                Text("ListObjects (V1, older servers)").tag(ListAPIVersion.v1)
+            if draft.account.kind.accessKeys != nil {
+                Picker("List API", selection: $draft.account.listAPIVersion) {
+                    Text("Automatic (V2, fall back to V1)").tag(ListAPIVersion.automatic)
+                    Text("ListObjectsV2").tag(ListAPIVersion.v2)
+                    Text("ListObjects (V1, older servers)").tag(ListAPIVersion.v1)
+                }
             }
             Picker("Multipart part size", selection: $draft.account.partSizeMiB) {
                 ForEach([5, 8, 16, 32, 64, 128, 256], id: \.self) { Text("\($0) MiB").tag($0) }

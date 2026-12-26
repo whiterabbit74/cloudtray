@@ -327,7 +327,7 @@ extension ObjectStorageClient {
 
     // MARK: Multipart
 
-    public func createMultipartUpload(bucket: String, key: String, options: ObjectWriteOptions) async throws -> String {
+    public func createMultipartUpload(bucket: String, key: String, options: ObjectWriteOptions, layout: UploadLayout?) async throws -> String {
         try Self.validateKey(key)
         let response = try await execute(Operation(method: "POST", bucket: bucket, key: key, query: [QueryParameter("uploads")],
                                                    headers: try writeHeaders(options, defaultContentType: true)))

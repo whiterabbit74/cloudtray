@@ -36,7 +36,14 @@ final class AccountDraft {
     /// Switches provider preset, keeping name, colour and keys but resetting provider-specific defaults.
     func apply(kind: AccountKind) {
         guard kind != account.kind else { return }
-        var updated = StorageAccount(id: account.id, kind: kind, name: account.name, accessKeyID: account.accessKeyID, color: account.color)
+        // Keys carry over between object stores only: a secret of one service must never be sent to another.
+        let keepsKeys = kind.accessKeys != nil && account.kind.accessKeys != nil
+        if !keepsKeys {
+            secretAccessKey = ""
+            sessionToken = ""
+        }
+        var updated = StorageAccount(id: account.id, kind: kind, name: account.name, accessKeyID: keepsKeys ? account.accessKeyID : "",
+                                     color: account.color)
         updated.isFavorite = account.isFavorite
         updated.isReadOnly = account.isReadOnly
         updated.createdAt = account.createdAt
@@ -48,7 +55,11 @@ final class AccountDraft {
 
     var validationErrors: [String] {
         var errors = account.validationErrors
-        if secretAccessKey.trimmingCharacters(in: .whitespaces).isEmpty { errors.append("Enter the secret access key") }
+        if account.kind.oauth != nil {
+            if sessionToken.isEmpty { errors.append("Sign in to connect") }
+        } else if secretAccessKey.trimmingCharacters(in: .whitespaces).isEmpty {
+            errors.append("Enter the secret access key")
+        }
         return errors
     }
 
@@ -89,9 +100,10 @@ final class AccountDraft {
             do {
                 let opened = try await AccountOpener.open(account: account, credentials: credentials)
                 guard !Task.isCancelled else { return }
-                var message = "Connected to \(account.effectiveEndpointDescription) · \(opened.buckets.count.formatted()) bucket\(opened.buckets.count == 1 ? "" : "s")"
+                var message = "Connected to \(account.effectiveEndpointDescription)"
+                if account.kind.accessKeys != nil { message += " · \(opened.buckets.count.formatted()) bucket\(opened.buckets.count == 1 ? "" : "s")" }
                 if account.kind.provider == .s3 { message += " · region \(account.region)" }
-                if credentials.isTemporary { message += " · temporary credentials" }
+                if account.kind.accessKeys != nil, credentials.isTemporary { message += " · temporary credentials" }
                 testState = .succeeded(message)
             } catch {
                 guard !Task.isCancelled else { return }

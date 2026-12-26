@@ -46,98 +46,34 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
-    public var provider: StorageProvider { self == .alibabaOSS ? .oss : .s3 }
-
-    public var displayName: String {
+    public var descriptor: ProviderDescriptor {
         switch self {
-        case .amazonS3: "Amazon S3"
-        case .minio: "MinIO"
-        case .cloudflareR2: "Cloudflare R2"
-        case .cephRGW: "Ceph RGW"
-        case .wasabi: "Wasabi"
-        case .tencentCOS: "Tencent COS (S3 API)"
-        case .otherS3: "Other S3-compatible"
-        case .alibabaOSS: "Alibaba Cloud OSS"
+        case .amazonS3: .amazonS3
+        case .minio: .minio
+        case .cloudflareR2: .cloudflareR2
+        case .cephRGW: .cephRGW
+        case .wasabi: .wasabi
+        case .tencentCOS: .tencentCOS
+        case .otherS3: .otherS3
+        case .alibabaOSS: .alibabaOSS
         }
     }
 
-    /// Whether the user must type an endpoint (AWS and OSS derive it from the region).
-    public var requiresEndpoint: Bool {
-        switch self {
-        case .amazonS3, .alibabaOSS: false
-        default: true
-        }
+    public var displayName: String { descriptor.displayName }
+    public var symbolName: String { descriptor.symbolName }
+
+    /// Presets of services reached with an access key.
+    public var accessKeys: AccessKeyPreset? {
+        if case let .accessKeys(preset) = descriptor.signIn { preset } else { nil }
     }
 
-    public var defaultRegion: String {
-        switch self {
-        case .cloudflareR2: "auto"
-        case .tencentCOS: "ap-guangzhou"
-        case .alibabaOSS: "cn-hangzhou"
-        default: "us-east-1"
-        }
+    /// Set for services that are signed in to on their website.
+    public var oauth: OAuthService? {
+        if case let .oauth(service) = descriptor.signIn { service } else { nil }
     }
 
-    public var defaultAddressing: AddressingStyle {
-        switch self {
-        case .amazonS3, .wasabi, .tencentCOS, .alibabaOSS: .virtualHosted
-        case .minio, .cloudflareR2, .cephRGW, .otherS3: .path
-        }
-    }
-
-    /// Placeholder shown in the endpoint field.
-    public var endpointPlaceholder: String {
-        switch self {
-        case .amazonS3: "Derived from the region (optional override)"
-        case .minio: "http://127.0.0.1:9000"
-        case .cloudflareR2: "https://<account-id>.r2.cloudflarestorage.com"
-        case .cephRGW: "https://rgw.example.com"
-        case .wasabi: "https://s3.us-east-1.wasabisys.com"
-        case .tencentCOS: "https://cos.ap-guangzhou.myqcloud.com"
-        case .otherS3: "https://s3.example.com"
-        case .alibabaOSS: "Derived from the region (or a custom domain)"
-        }
-    }
-
-    public var defaultEndpoint: String {
-        switch self {
-        case .wasabi: "https://s3.us-east-1.wasabisys.com"
-        case .tencentCOS: "https://cos.ap-guangzhou.myqcloud.com"
-        default: ""
-        }
-    }
-
-    public var symbolName: String {
-        switch self {
-        case .amazonS3: "shippingbox"
-        case .minio: "externaldrive.connected.to.line.below"
-        case .cloudflareR2: "cloud"
-        case .cephRGW: "server.rack"
-        case .wasabi: "leaf"
-        case .tencentCOS: "cloud.fill"
-        case .otherS3: "cube.transparent"
-        case .alibabaOSS: "globe.asia.australia"
-        }
-    }
-
-    /// Common regions offered in the region picker (free text is always allowed).
-    public var suggestedRegions: [String] {
-        switch self {
-        case .amazonS3:
-            ["us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1", "eu-west-1", "eu-west-2", "eu-west-3", "eu-central-1",
-             "eu-north-1", "ap-southeast-1", "ap-southeast-2", "ap-southeast-5", "ap-northeast-1", "ap-northeast-2", "ap-south-1",
-             "sa-east-1", "me-south-1", "af-south-1", "cn-north-1", "cn-northwest-1"]
-        case .alibabaOSS:
-            ["cn-hangzhou", "cn-shanghai", "cn-beijing", "cn-shenzhen", "cn-qingdao", "cn-zhangjiakou", "cn-chengdu", "cn-hongkong",
-             "ap-southeast-1", "ap-southeast-3", "ap-southeast-5", "ap-northeast-1", "eu-central-1", "eu-west-1", "us-west-1", "us-east-1"]
-        case .tencentCOS:
-            ["ap-guangzhou", "ap-shanghai", "ap-beijing", "ap-chengdu", "ap-hongkong", "ap-singapore", "na-siliconvalley"]
-        case .wasabi:
-            ["us-east-1", "us-east-2", "us-west-1", "eu-central-1", "eu-west-1", "ap-northeast-1", "ap-southeast-1"]
-        case .cloudflareR2: ["auto"]
-        default: ["us-east-1"]
-        }
-    }
+    /// The object-store API the service speaks (`nil` for services with their own API).
+    public var provider: StorageProvider? { accessKeys?.dialect }
 }
 
 /// A saved storage account. Never contains secrets: the secret access key and session token live in a
@@ -176,9 +112,10 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
         self.color = color
         isFavorite = false
         self.kind = kind
-        endpoint = kind.defaultEndpoint
-        region = kind.defaultRegion
-        addressing = kind.defaultAddressing
+        let preset = kind.accessKeys
+        endpoint = preset?.defaultEndpoint ?? ""
+        region = preset?.defaultRegion ?? ""
+        addressing = preset?.defaultAddressing ?? .virtualHosted
         ossEndpointKind = .public
         ossSignatureVersion = .v4
         usesCustomDomain = false
@@ -206,9 +143,9 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
         name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
         color = (try? container.decodeIfPresent(AccountColor.self, forKey: .color)) ?? .cyan
         isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
-        endpoint = try container.decodeIfPresent(String.self, forKey: .endpoint) ?? kind.defaultEndpoint
-        region = try container.decodeIfPresent(String.self, forKey: .region) ?? kind.defaultRegion
-        addressing = (try? container.decodeIfPresent(AddressingStyle.self, forKey: .addressing)) ?? kind.defaultAddressing
+        endpoint = try container.decodeIfPresent(String.self, forKey: .endpoint) ?? endpoint
+        region = try container.decodeIfPresent(String.self, forKey: .region) ?? region
+        addressing = (try? container.decodeIfPresent(AddressingStyle.self, forKey: .addressing)) ?? addressing
         ossEndpointKind = (try? container.decodeIfPresent(OSSEndpointKind.self, forKey: .ossEndpointKind)) ?? .public
         ossSignatureVersion = (try? container.decodeIfPresent(OSSSignatureVersion.self, forKey: .ossSignatureVersion)) ?? .v4
         usesCustomDomain = try container.decodeIfPresent(Bool.self, forKey: .usesCustomDomain) ?? false
@@ -226,7 +163,8 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
     public var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty { return trimmed }
-        return kind.requiresEndpoint ? (StorageEndpoint(string: endpoint)?.host ?? kind.displayName) : "\(kind.displayName) · \(region)"
+        guard let preset = kind.accessKeys else { return kind.displayName }
+        return preset.requiresEndpoint ? (StorageEndpoint(string: endpoint)?.host ?? kind.displayName) : "\(kind.displayName) · \(region)"
     }
 
     /// One-line description for lists: endpoint (or region) and access key.
@@ -240,12 +178,13 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
         key.count > 8 ? String(key.prefix(4)) + "…" + String(key.suffix(4)) : key
     }
 
-    /// The endpoint requests go to (before per-bucket region routing).
+    /// The endpoint requests go to (before per-bucket region routing), or the service's name when it has only one.
     public var effectiveEndpointDescription: String {
+        guard let provider = kind.provider else { return kind.displayName }
         if let parsed = StorageEndpoint(string: endpoint), !endpoint.trimmingCharacters(in: .whitespaces).isEmpty {
             return parsed.description
         }
-        switch kind.provider {
+        switch provider {
         case .s3:
             let region = region.isEmpty ? "us-east-1" : region
             return region.hasPrefix("cn-") ? "https://s3.\(region).amazonaws.com.cn" : "https://s3.\(region).amazonaws.com"
@@ -262,8 +201,11 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
     /// Problems that prevent connecting, for inline form validation.
     public var validationErrors: [String] {
         var errors: [String] = []
+        guard let preset = kind.accessKeys else {
+            return accessKeyID.trimmingCharacters(in: .whitespaces).isEmpty ? ["Enter the OAuth client ID"] : []
+        }
         let trimmedEndpoint = endpoint.trimmingCharacters(in: .whitespaces)
-        if kind.requiresEndpoint, trimmedEndpoint.isEmpty {
+        if preset.requiresEndpoint, trimmedEndpoint.isEmpty {
             errors.append("Enter the endpoint URL")
         } else if !trimmedEndpoint.isEmpty, StorageEndpoint(string: trimmedEndpoint) == nil {
             errors.append("The endpoint is not a valid http(s) URL")
@@ -283,14 +225,16 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
         public var errorDescription: String? { messages.joined(separator: "\n") }
     }
 
+    /// Connection settings of an object store.
     public func storageConfiguration() throws -> StorageConfiguration {
+        guard let provider = kind.provider else { throw ConfigurationError(messages: ["\(kind.displayName) is not an object store"]) }
         let errors = validationErrors.filter { $0 != "Enter the access key ID" }
         guard errors.isEmpty else { throw ConfigurationError(messages: errors) }
         let trimmedEndpoint = endpoint.trimmingCharacters(in: .whitespaces)
         let parsedEndpoint = trimmedEndpoint.isEmpty ? nil : StorageEndpoint(string: trimmedEndpoint)
-        return StorageConfiguration(provider: kind.provider, endpoint: parsedEndpoint, region: region.trimmingCharacters(in: .whitespaces),
+        return StorageConfiguration(provider: provider, endpoint: parsedEndpoint, region: region.trimmingCharacters(in: .whitespaces),
                                     addressing: addressing, ossEndpointKind: ossEndpointKind,
-                                    customDomainBucket: kind.provider == .oss && usesCustomDomain ? customDomainBucket.trimmingCharacters(in: .whitespaces) : nil,
+                                    customDomainBucket: provider == .oss && usesCustomDomain ? customDomainBucket.trimmingCharacters(in: .whitespaces) : nil,
                                     ossSignatureVersion: ossSignatureVersion, listAPIVersion: listAPIVersion)
     }
 

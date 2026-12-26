@@ -18,7 +18,6 @@ final class WorkspaceModel {
     /// The credentials this window connected with, kept in memory only so another window can reuse them
     /// (New Window with This Connection) when they are not in the Keychain.
     let credentials: SigningCredentials
-    let client: ObjectStorageClient
     let storage: any ObjectStorage
     let transfers: TransfersModel
 
@@ -36,11 +35,10 @@ final class WorkspaceModel {
     private var toastTask: Task<Void, Never>?
     private var bucketsTask: Task<Void, Never>?
 
-    init(account: StorageAccount, credentials: SigningCredentials, client: ObjectStorageClient, storage: any ObjectStorage, buckets: [BucketInfo],
+    init(account: StorageAccount, credentials: SigningCredentials, storage: any ObjectStorage, buckets: [BucketInfo],
          transferStore: TransferStore?) {
         self.account = account
         self.credentials = credentials
-        self.client = client
         self.storage = storage
         self.buckets = buckets.sorted { $0.name < $1.name }
         transfers = TransfersModel(storage: storage, partSize: account.partSizeBytes, store: transferStore)
@@ -59,7 +57,7 @@ final class WorkspaceModel {
     }
 
     func region(of bucket: String) -> String? {
-        buckets.first { $0.name == bucket }?.region ?? client.cachedLocation(of: bucket)?.region
+        buckets.first { $0.name == bucket }?.region ?? storage.knownRegion(of: bucket)
     }
 
     // MARK: Buckets

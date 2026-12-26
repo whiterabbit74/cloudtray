@@ -48,8 +48,10 @@ struct BucketSidebar: View {
                 }
             }
             HStack(spacing: 8) {
-                Button { workspace.isCreatingBucket = true } label: { Label("New Bucket", systemImage: "plus") }
-                    .disabled(workspace.isReadOnly)
+                if workspace.capabilities.supports(.bucketManagement) {
+                    Button { workspace.isCreatingBucket = true } label: { Label("New Bucket", systemImage: "plus") }
+                        .disabled(workspace.isReadOnly)
+                }
                 Spacer()
                 if workspace.isLoadingBuckets { ProgressView().controlSize(.small) }
                 Button { workspace.refreshBuckets() } label: { Image(systemName: "arrow.clockwise") }
@@ -66,15 +68,19 @@ struct BucketSidebar: View {
     @ViewBuilder
     private func menu(for bucket: BucketInfo) -> some View {
         Button("Open") { workspace.open(bucket: bucket.name) }
-        Button("Bucket Settings…") { workspace.settingsBucket = bucket.name }
-        Divider()
-        Button("Copy Name") { Pasteboard.copy(bucket.name) }
-        Button(workspace.capabilities.provider == .oss ? "Copy oss:// URI" : "Copy s3:// URI") {
-            Pasteboard.copy("\(workspace.capabilities.provider == .oss ? "oss" : "s3")://\(bucket.name)/")
+        if workspace.capabilities.supports(.bucketSettings) {
+            Button("Bucket Settings…") { workspace.settingsBucket = bucket.name }
         }
         Divider()
-        Button("Delete Bucket…", role: .destructive) { deleting = bucket }
-            .disabled(workspace.isReadOnly)
+        Button("Copy Name") { Pasteboard.copy(bucket.name) }
+        if let scheme = workspace.capabilities.uriScheme {
+            Button("Copy \(scheme):// URI") { Pasteboard.copy("\(scheme)://\(bucket.name)/") }
+        }
+        if workspace.capabilities.supports(.bucketManagement) {
+            Divider()
+            Button("Delete Bucket…", role: .destructive) { deleting = bucket }
+                .disabled(workspace.isReadOnly)
+        }
     }
 }
 
@@ -113,9 +119,9 @@ struct CreateBucketSheet: View {
             Label("New Bucket", systemImage: "shippingbox").font(.headline)
             Form {
                 TextField("Name", text: $name, prompt: Text("my-bucket"))
-                if workspace.account.kind == .amazonS3 || workspace.account.kind == .alibabaOSS {
+                if let preset = workspace.account.kind.accessKeys, preset.createsBucketsInAnyRegion {
                     Picker("Region", selection: $region) {
-                        ForEach(workspace.account.kind.suggestedRegions, id: \.self) { Text($0).tag($0) }
+                        ForEach(preset.suggestedRegions, id: \.self) { Text($0).tag($0) }
                     }
                 } else {
                     LabeledContent("Region", value: workspace.account.region)
@@ -147,7 +153,7 @@ struct CreateBucketSheet: View {
     }
 
     private var problems: [String] {
-        name.isEmpty ? [] : BucketNaming.violations(name, provider: workspace.capabilities.provider)
+        name.isEmpty ? [] : workspace.storage.bucketNameProblems(name)
     }
 }
 

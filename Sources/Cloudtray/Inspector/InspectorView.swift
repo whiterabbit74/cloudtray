@@ -98,9 +98,11 @@ private struct ObjectInspector: View {
                     MetadataEditor(model: model)
                 } else if let metadata = model.metadata {
                     overview(metadata)
-                    headers(metadata)
-                    userMetadata(metadata)
-                    tags
+                    if model.storage.capabilities.supports(.objectMetadata) {
+                        headers(metadata)
+                        userMetadata(metadata)
+                        tags
+                    }
                 } else if model.isLoading {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity)
                 }
@@ -120,7 +122,7 @@ private struct ObjectInspector: View {
                 Text(model.row.key).font(.caption).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
             }
             Spacer(minLength: 0)
-            if model.draft == nil {
+            if model.draft == nil, model.storage.capabilities.supports(.objectMetadata) {
                 Button("Edit") { model.beginEditing() }
                     .disabled(model.isReadOnly || model.metadata == nil || model.row.kind == .version && model.row.version?.isLatest != true)
                     .help(model.isReadOnly ? "This account is read-only" : "Edit headers, metadata, storage class and tags")
@@ -140,8 +142,10 @@ private struct ObjectInspector: View {
                 Button { browser.sheet = .preview(model.row) } label: { Label("Preview", systemImage: "eye") }
                     .help("Open the preview window (Space): more content, copy, and editing for text")
                 Spacer(minLength: 0)
-                Button { browser.sheet = .presign(model.row) } label: { Label("Share", systemImage: "link") }
-                    .help("Create a presigned link")
+                if model.storage.capabilities.supports(.presignedLinks) {
+                    Button { browser.sheet = .presign(model.row) } label: { Label("Share", systemImage: "link") }
+                        .help("Create a presigned link")
+                }
                 Button { browser.chooseDownloadDestination(for: [model.row]) } label: { Label("Download", systemImage: "arrow.down.circle") }
                     .help("Download this object")
             }
@@ -159,13 +163,18 @@ private struct ObjectInspector: View {
             var items: [(String, String)] = [
                 ("Size", metadata.size < 1_000 ? "\(metadata.size.formatted()) bytes" : "\(SizeFormat.bytes(metadata.size)) (\(metadata.size.formatted()) bytes)"),
                 ("Modified", Format.date(metadata.lastModified)),
-                ("Storage class", metadata.storageClass ?? browser.storage.capabilities.defaultStorageClass),
-                ("ETag", metadata.eTag ?? "—"),
             ]
+            let hasObjectMetadata = model.storage.capabilities.supports(.objectMetadata)
+            if hasObjectMetadata {
+                items.append(("Storage class", metadata.storageClass ?? model.storage.capabilities.defaultStorageClass))
+            } else {
+                items.append(("Type", metadata.contentType ?? "—"))
+            }
+            items.append((hasObjectMetadata ? "ETag" : "Checksum", metadata.eTag ?? "—"))
             if let version = metadata.versionID { items.append(("Version", version)) }
             if let encryption = metadata.serverSideEncryption {
                 items.append(("Encryption", encryption + (metadata.kmsKeyID.map { " · \($0)" } ?? "")))
-            } else {
+            } else if hasObjectMetadata {
                 items.append(("Encryption", "None reported"))
             }
             if let parts = metadata.partsCount { items.append(("Parts", parts.formatted())) }

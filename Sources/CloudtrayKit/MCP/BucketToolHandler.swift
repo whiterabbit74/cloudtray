@@ -51,8 +51,9 @@ public actor BucketToolHandler: MCPToolHandler {
 
     /// Production storage: a real client, wrapped read-only unless the effective access allows writes.
     public static let makeStorage: StorageFactory = { account, credentials in
-        let client = ObjectStorageClient(configuration: try account.storageConfiguration(), credentials: credentials, transport: URLSessionTransport())
-        return account.mcpAccess == .readWrite && !account.isReadOnly ? client : ReadOnlyStorage(client)
+        var account = account
+        if account.mcpAccess != .readWrite { account.isReadOnly = true }
+        return try account.makeStorage(credentials: credentials)
     }
 
     // MARK: Access

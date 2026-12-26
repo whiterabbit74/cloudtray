@@ -70,6 +70,7 @@ public struct ObjectUploader: Sendable {
             }
         }
 
+        let layout = UploadLayout(totalSize: reader.size, partSize: plan.partSize)
         var state: UploadCheckpoint
         if let checkpoint, checkpoint.bucket == bucket, checkpoint.key == key, checkpoint.fileSize == reader.size,
            checkpoint.partSize == plan.partSize, Self.sameDate(checkpoint.fileModification, reader.modificationDate) {
@@ -80,7 +81,7 @@ public struct ObjectUploader: Sendable {
                 state.parts = listed.filter { part in plan.range(ofPart: part.partNumber).map { $0.length == part.size } ?? false }
             } catch let error as StorageError where error.isNotFound {
                 // The upload was aborted meanwhile (by a lifecycle rule or the user): start a new one.
-                let uploadID = try await storage.createMultipartUpload(bucket: bucket, key: key, options: options)
+                let uploadID = try await storage.createMultipartUpload(bucket: bucket, key: key, options: options, layout: layout)
                 state = UploadCheckpoint(bucket: bucket, key: key, uploadID: uploadID, partSize: plan.partSize, fileSize: reader.size,
                                          fileModification: reader.modificationDate, parts: [])
             }
@@ -89,7 +90,7 @@ public struct ObjectUploader: Sendable {
                 // The file changed since the pause: the old parts are useless.
                 try? await storage.abortMultipartUpload(bucket: bucket, key: key, uploadID: checkpoint.uploadID)
             }
-            let uploadID = try await storage.createMultipartUpload(bucket: bucket, key: key, options: options)
+            let uploadID = try await storage.createMultipartUpload(bucket: bucket, key: key, options: options, layout: layout)
             state = UploadCheckpoint(bucket: bucket, key: key, uploadID: uploadID, partSize: plan.partSize, fileSize: reader.size,
                                      fileModification: reader.modificationDate, parts: [])
         }
@@ -116,7 +117,7 @@ public struct ObjectUploader: Sendable {
                 }
                 return true
             }
-            for _ in 0..<partConcurrency where addNext() {}
+            for _ in 0..<min(partConcurrency, storage.capabilities.maxPartConcurrency) where addNext() {}
             while let part = try await group.next() {
                 let snapshot = collected.withLock { current -> UploadCheckpoint in
                     current.parts.append(part)

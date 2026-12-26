@@ -2,7 +2,7 @@ import Foundation
 import os
 import StorageSigning
 
-/// The provider-neutral storage client: builds, signs, sends, retries and interprets requests.
+/// The client for S3, S3-compatible services and OSS: builds, signs, sends, retries and interprets requests.
 /// Provider differences are delegated to a `ProviderDialect`.
 public final class ObjectStorageClient: ObjectStorage {
     public let configuration: StorageConfiguration
@@ -30,12 +30,14 @@ public final class ObjectStorageClient: ObjectStorage {
     }
 
     public var capabilities: StorageCapabilities {
-        StorageCapabilities(provider: configuration.provider, storageClasses: dialect.storageClasses,
+        StorageCapabilities(features: .objectStore, uriScheme: configuration.provider.rawValue, storageClasses: dialect.storageClasses,
                             defaultStorageClass: dialect.defaultStorageClass, maxSingleCopySize: dialect.maxSingleCopySize,
                             maxPresignExpiry: AWSSigV4Signer.maximumExpiry)
     }
 
-    public var isReadOnly: Bool { false }
+    public func bucketNameProblems(_ name: String) -> [String] { BucketNaming.violations(name, provider: configuration.provider) }
+
+    public func knownRegion(of bucket: String) -> String? { cachedLocation(of: bucket)?.region }
 
     /// The list API currently in use (`.automatic` until a listing has run).
     public var effectiveListAPIVersion: ListAPIVersion { listVersion.withLock { $0 } }

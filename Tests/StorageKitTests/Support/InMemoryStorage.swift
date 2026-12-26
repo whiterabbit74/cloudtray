@@ -59,7 +59,7 @@ final class InMemoryStorage: ObjectStorage {
     }
 
     var capabilities: StorageCapabilities {
-        StorageCapabilities(provider: .s3, storageClasses: ["STANDARD"], defaultStorageClass: "STANDARD", maxSingleCopySize: maxCopy,
+        StorageCapabilities(features: .objectStore, uriScheme: "s3", storageClasses: ["STANDARD"], defaultStorageClass: "STANDARD", maxSingleCopySize: maxCopy,
                             maxPresignExpiry: 604_800)
     }
 
@@ -169,7 +169,7 @@ final class InMemoryStorage: ObjectStorage {
         state.withLock { $0.tags[Self.id(bucket, key)] = tags }
     }
 
-    func createMultipartUpload(bucket: String, key: String, options: ObjectWriteOptions) async throws -> String {
+    func createMultipartUpload(bucket: String, key: String, options: ObjectWriteOptions, layout: UploadLayout?) async throws -> String {
         record("createMultipartUpload")
         return state.withLock { state in
             let id = "upload-\(state.nextUploadID)"

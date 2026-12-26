@@ -52,6 +52,8 @@ public struct StorageError: Error, Sendable, Hashable, LocalizedError, CustomStr
     public static let readOnly = StorageError(kind: .readOnly, code: "ReadOnlyAccount",
                                               message: "This account is read-only. Turn off read-only mode in the account settings to make changes.")
 
+    public static let notSupported = StorageError(kind: .invalidRequest, code: "NotSupported", message: "This service does not offer this operation.")
+
     public var errorDescription: String? { description }
 
     public var description: String {

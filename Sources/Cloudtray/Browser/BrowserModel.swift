@@ -283,7 +283,7 @@ final class BrowserModel {
     }
 
     func setMode(_ newMode: Mode) {
-        guard newMode != mode else { return }
+        guard newMode != mode, newMode != .versions || storage.capabilities.supports(.versions) else { return }
         switchMode(to: newMode)
         selection = []
         syncColumns(handed: nil)
@@ -820,6 +820,16 @@ final class BrowserModel {
                 message: "Specific versions and delete markers are removed for good. This cannot be undone.", objects: references, permanent: true)
             return
         }
+        if storage.capabilities.supports(.nativeFolders) {
+            // One request per item, whatever a folder holds: nothing has to be counted.
+            let toTrash = storage.capabilities.supports(.trash)
+            pendingDelete = DeleteRequest(
+                title: "Delete \(rows.count == 1 ? "“\(rows[0].name)”" : "\(rows.count.formatted()) items")?",
+                message: (rows.contains(where: \.isFolder) ? "Folders are deleted with everything in them. " : "")
+                    + (toTrash ? "You can restore deleted items from the trash on the service's website." : "This cannot be undone."),
+                objects: rows.map { ObjectReference(key: $0.key) }, permanent: !toTrash)
+            return
+        }
         runBusy("Counting objects…") { [weak self] in
             guard let self else { return }
             let objects = try await self.expand(rows.filter { $0.kind != .version })
@@ -911,8 +921,15 @@ final class BrowserModel {
         runBusy("Preparing…") { [weak self] in
             guard let self, let workspace = self.workspace else { return }
             var items: [TransferItem] = []
+            let movesWholeFolders = move && self.storage.capabilities.supports(.nativeFolders)
             for row in rows {
                 let newBase = destinationPrefix + (renameTo ?? row.name) + (row.isFolder ? "/" : "")
+                if movesWholeFolders {
+                    if destinationBucket == self.bucket, newBase == row.key { continue }
+                    items.append(TransferItem(kind: .copy(CopyObjectRequest(sourceBucket: self.bucket, sourceKey: row.key, destinationBucket: destinationBucket,
+                                                                            destinationKey: newBase), size: row.size, deleteSource: true), size: row.size))
+                    continue
+                }
                 for object in try await self.expand([row]) {
                     let destinationKey = row.isFolder ? KeyRewrite.moved(key: object.key, from: row.key, to: newBase) : newBase
                     if destinationBucket == self.bucket && destinationKey == object.key { continue }
@@ -960,8 +977,15 @@ final class BrowserModel {
         toast(rows.count == 1 ? "Copied key" : "Copied \(rows.count) keys")
     }
 
-    func copyURI(_ rows: [ListingRow]) {
-        let scheme = storage.capabilities.provider == .oss ? "oss" : "s3"
+    func copyWebLink(_ row: ListingRow) {
+        runBusy("Getting the link…") { [weak self] in
+            guard let self else { return }
+            Pasteboard.copy(try await self.storage.webURL(bucket: self.bucket, key: row.key).absoluteString)
+            self.toast("Copied link")
+        }
+    }
+
+    func copyURI(_ rows: [ListingRow], scheme: String) {
         Pasteboard.copy(rows.map { "\(scheme)://\(bucket)/\($0.key)" }.joined(separator: "\n"))
         toast(rows.count == 1 ? "Copied \(scheme):// URI" : "Copied \(rows.count) URIs")
     }

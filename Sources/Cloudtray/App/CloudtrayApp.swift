@@ -629,7 +629,7 @@ struct AppCommands: Commands {
                 .disabled(browser == nil)
             Button("Show Versions") { browser?.setMode(browser?.mode == .versions ? .objects : .versions) }
                 .keyboardShortcut("v", modifiers: [.command, .option])
-                .disabled(browser == nil)
+                .disabled(browser == nil || workspace?.capabilities.supports(.versions) != true)
             Button("Inspector") { workspace?.showInspector.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(workspace == nil)
@@ -638,7 +638,7 @@ struct AppCommands: Commands {
                 .disabled(workspace == nil)
             Button("Bucket Settings…") { if let bucket = browser?.bucket { workspace?.settingsBucket = bucket } }
                 .keyboardShortcut(",", modifiers: [.command, .option])
-                .disabled(browser == nil)
+                .disabled(browser == nil || workspace?.capabilities.supports(.bucketSettings) != true)
         }
     }
 }

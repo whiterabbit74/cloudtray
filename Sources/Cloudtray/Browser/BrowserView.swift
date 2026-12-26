@@ -188,7 +188,7 @@ private struct PathBar: View {
             Picker("", selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
                 Text("Objects").tag(BrowserModel.Mode.objects)
                 Text("All Files").tag(BrowserModel.Mode.allFiles)
-                Text("Versions").tag(BrowserModel.Mode.versions)
+                if workspace.capabilities.supports(.versions) { Text("Versions").tag(BrowserModel.Mode.versions) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -360,8 +360,11 @@ struct ObjectMenuBuilder {
         menu.addItem(item(rows.count == 1 ? "Download…" : "Download \(rows.count) Items…", "arrow.down.circle") {
             model.chooseDownloadDestination(for: rows)
         })
-        if let single, !single.isFolder, !(single.version?.isDeleteMarker ?? false) {
+        if workspace.capabilities.supports(.presignedLinks), let single, !single.isFolder, !(single.version?.isDeleteMarker ?? false) {
             menu.addItem(item("Share Link…", "link") { model.sheet = .presign(single) })
+        }
+        if workspace.capabilities.supports(.webLinks), let single {
+            menu.addItem(item("Copy Web Link", "link") { model.copyWebLink(single) })
         }
         menu.addItem(.separator())
         if isVersion, let single, let version = single.version {
@@ -375,7 +378,9 @@ struct ObjectMenuBuilder {
         }
         menu.addItem(.separator())
         menu.addItem(item(rows.count == 1 ? "Copy Key" : "Copy Keys", "key") { model.copyKey(rows) })
-        menu.addItem(item(workspace.capabilities.provider == .oss ? "Copy oss:// URI" : "Copy s3:// URI", "link.badge.plus") { model.copyURI(rows) })
+        if let scheme = workspace.capabilities.uriScheme {
+            menu.addItem(item("Copy \(scheme):// URI", "link.badge.plus") { model.copyURI(rows, scheme: scheme) })
+        }
         menu.addItem(.separator())
         menu.addItem(item(isVersion ? "Delete Permanently…" : "Delete…", "trash", enabled: writable && (isVersion || !anyVersion)) { model.requestDelete(rows) })
         return menu
