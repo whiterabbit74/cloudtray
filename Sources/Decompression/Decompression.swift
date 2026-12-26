@@ -1,6 +1,6 @@
 import Foundation
 
-/// Compressed formats CcinnBucket can preview and save: gzip (RFC 1952) and Zstandard (RFC 8878).
+/// Compressed formats Cloudtray can preview and save: gzip (RFC 1952) and Zstandard (RFC 8878).
 public enum CompressionFormat: String, Sendable, CaseIterable, Hashable {
     case gzip
     case zstd

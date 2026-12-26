@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# Builds CcinnBucket.app (release, signed with an Apple Development certificate) into ./dist
+# Builds Cloudtray.app (release, signed with an Apple Development certificate) into ./dist
 # and installs it to /Applications.
 #
-#   scripts/build-app.sh                 # build dist/CcinnBucket.app for this Mac's architecture
+#   scripts/build-app.sh                 # build dist/Cloudtray.app for this Mac's architecture
 #   scripts/build-app.sh --universal     # Apple silicon + Intel
 #   scripts/build-app.sh --open          # build, install and launch
 #   scripts/build-app.sh --no-install    # leave /Applications alone (releases, CI)
-#   CCINNBUCKET_VERSION=1.2.3 scripts/build-app.sh
+#   CLOUDTRAY_VERSION=1.2.3 scripts/build-app.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="CcinnBucket"
-BUNDLE_ID="io.github.whiteccinn.ccinnbucket"
-VERSION="${CCINNBUCKET_VERSION:-1.4.0}"
+APP_NAME="Cloudtray"
+BUNDLE_ID="com.rabbitmade.cloudtray"
+VERSION="${CLOUDTRAY_VERSION:-1.4.0}"
 DIST="$ROOT/dist"
 APP="$DIST/$APP_NAME.app"
 ICON="$ROOT/Resources/AppIcon.icns"
 # A stable certificate, never ad-hoc: Keychain items trust the app by its signature, and an ad-hoc one
 # changes with every build, so macOS would ask for the login keychain password again.
-SIGN_IDENTITY="${CCINNBUCKET_SIGN_IDENTITY:-0FFA372448202DD74C68472287CA64547C632E24}"
+SIGN_IDENTITY="${CLOUDTRAY_SIGN_IDENTITY:-0FFA372448202DD74C68472287CA64547C632E24}"
 
 ARCH_ARGS=()
 OPEN_AFTER=false
@@ -67,7 +67,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticTermination</key><false/>
-  <key>NSHumanReadableCopyright</key><string>CcinnBucket — a native object storage client</string>
+  <key>NSHumanReadableCopyright</key><string>Cloudtray — a native object storage client</string>
 </dict>
 </plist>
 PLIST

@@ -15,13 +15,13 @@ public struct DownloadCheckpoint: Codable, Sendable, Hashable {
 }
 
 /// Streams objects to disk with constant memory: one GET for small objects, parallel ranged GETs (each
-/// written in place with `pwrite`) for large ones. Data goes to `<name>.ccinnbucket-partial`, which is
+/// written in place with `pwrite`) for large ones. Data goes to `<name>.cloudtray-partial`, which is
 /// renamed over the destination only when every byte has arrived. A sidecar records finished chunks so an
 /// interrupted (paused, failed, quit) download resumes; `If-Match` guarantees all chunks come from the same
 /// object version.
 public struct ObjectDownloader: Sendable {
-    public static let partialSuffix = ".ccinnbucket-partial"
-    public static let sidecarSuffix = ".ccinnbucket-partial.json"
+    public static let partialSuffix = ".cloudtray-partial"
+    public static let sidecarSuffix = ".cloudtray-partial.json"
 
     public let storage: any ObjectStorage
     public let limiter: AsyncLimiter

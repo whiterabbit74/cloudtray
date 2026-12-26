@@ -163,7 +163,7 @@ struct ReviewRegressionTests {
 
     @Test("a short 206 is not accepted as a complete chunk")
     func shortRange() async throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ccinnbucket-short-\(UUID().uuidString)")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cloudtray-short-\(UUID().uuidString)")
         FileManager.default.createFile(atPath: url.path, contents: Data(count: 20))
         defer { try? FileManager.default.removeItem(at: url) }
         let descriptor = open(url.path, O_RDWR)
@@ -181,7 +181,7 @@ struct ReviewRegressionTests {
         let server = try BigBodyServer(bytes: 400 << 20)
         defer { server.stop() }
         let port = try await server.start()
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ccinnbucket-big-\(UUID().uuidString)")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cloudtray-big-\(UUID().uuidString)")
         FileManager.default.createFile(atPath: url.path, contents: nil)
         defer { try? FileManager.default.removeItem(at: url) }
         let descriptor = open(url.path, O_RDWR)

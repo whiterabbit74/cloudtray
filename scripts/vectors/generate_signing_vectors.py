@@ -2,9 +2,9 @@
 
 The SDKs are NOT project dependencies. Run this script from a throw-away virtualenv:
 
-    python3 -I -m venv /tmp/ccinnbucket-vectors
-    /tmp/ccinnbucket-vectors/bin/python -I -m pip install botocore oss2 alibabacloud-oss-v2
-    /tmp/ccinnbucket-vectors/bin/python -I scripts/vectors/generate_signing_vectors.py Tests/StorageSigningTests/Fixtures
+    python3 -I -m venv /tmp/cloudtray-vectors
+    /tmp/cloudtray-vectors/bin/python -I -m pip install botocore oss2 alibabacloud-oss-v2
+    /tmp/cloudtray-vectors/bin/python -I scripts/vectors/generate_signing_vectors.py Tests/StorageSigningTests/Fixtures
 
 Every expected value is computed by SDK code (botocore's SigV4 classes and percent encoder,
 alibabacloud-oss-v2's SignerV4, oss2's V1 Auth) with a fixed clock. Nothing is hand-written.

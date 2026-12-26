@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="128" height="128" alt="CcinnBucket icon">
+  <img src="docs/images/icon.png" width="128" height="128" alt="Cloudtray icon">
 </p>
 
-<h1 align="center">CcinnBucket</h1>
+<h1 align="center">Cloudtray</h1>
 
 <p align="center">
   <b>A fast, native macOS client for object storage: Amazon S3, S3-compatible services and Alibaba Cloud OSS.</b><br>
@@ -27,9 +27,9 @@
   <img src="docs/screenshots/browser-light.png" alt="Browsing a bucket with the inspector and image preview" width="900">
 </p>
 
-## Why CcinnBucket?
+## Why Cloudtray?
 
-Object storage tools tend to be web consoles, command-line tools or cross-platform apps that treat Alibaba Cloud OSS as an afterthought. CcinnBucket is a native SwiftUI/AppKit app with its **own signing and storage stack** — AWS Signature V4, OSS Signature V4 (`OSS4-HMAC-SHA256`) and the legacy OSS V1 signature — written from scratch and verified byte for byte against the official SDKs. One interface works for Amazon S3, MinIO, Cloudflare R2, Ceph RGW, Wasabi, Tencent COS (S3 API) and Alibaba Cloud OSS. No Electron, no bundled runtimes, no telemetry, no third-party dependencies.
+Object storage tools tend to be web consoles, command-line tools or cross-platform apps that treat Alibaba Cloud OSS as an afterthought. Cloudtray is a native SwiftUI/AppKit app with its **own signing and storage stack** — AWS Signature V4, OSS Signature V4 (`OSS4-HMAC-SHA256`) and the legacy OSS V1 signature — written from scratch and verified byte for byte against the official SDKs. One interface works for Amazon S3, MinIO, Cloudflare R2, Ceph RGW, Wasabi, Tencent COS (S3 API) and Alibaba Cloud OSS. No Electron, no bundled runtimes, no telemetry, no third-party dependencies.
 
 ## Features
 
@@ -44,7 +44,7 @@ Object storage tools tend to be web consoles, command-line tools or cross-platfo
 - **Transfers built for multi-GB files** — drag and drop files and folders, memory-bounded parallel multipart uploads with configurable part size, pause / resume / cancel (cancel aborts the multipart upload), resumable parallel ranged downloads into a partial file that is renamed only when complete, and a transfer queue with per-job and aggregate throughput.
 - **Everyday operations** — create folders, rename, copy and move (server-side; multipart copy above 5 GiB on S3 and 1 GiB on OSS), batch delete with a confirmation that states the object count, presigned links with an expiry picker, versions and delete markers with restore, and incomplete multipart uploads you can review and abort.
 - **Bucket settings** — versioning (enable/suspend), lifecycle, CORS, bucket policy, ACL and default encryption, shown as readable summaries plus the raw document.
-- **Multiple windows** — every window has its own connection, so you can browse different accounts side by side or keep two views of the same account. **File ▸ New CcinnBucket Window** (⌘N) opens the account screen. **New Window with This Connection** (⌥⌘N), also on the **New Window** toolbar button, connects another window to the current account with the same credentials, even when the account is not saved. **Open in New Window** in a saved account's context menu connects a new window to that account. Closing a window disconnects only that window.
+- **Multiple windows** — every window has its own connection, so you can browse different accounts side by side or keep two views of the same account. **File ▸ New Cloudtray Window** (⌘N) opens the account screen. **New Window with This Connection** (⌥⌘N), also on the **New Window** toolbar button, connects another window to the current account with the same credentials, even when the account is not saved. **Open in New Window** in a saved account's context menu connects a new window to that account. Closing a window disconnects only that window.
 - **Move to a new Mac in one step** — **File ▸ Export Connections…** saves every connection (with its OSS options, colours, favourites, read-only and AI access settings) and your preferences to one file; secret keys are included only with a passphrase (AES-256-GCM, PBKDF2-SHA256 with 600,000 rounds). On the new Mac, **Import Connections…** shows what will be added and imports everything with one click.
 - **Safe by design** — secret keys and session tokens live only in the macOS Keychain; per-account **read-only mode** refuses every change below the user interface; destructive actions always ask first; credentials from `~/.aws`, `~/.alibabacloud`, `~/.ossutilconfig` and `~/.aliyun/config.json` can be imported read-only.
 - **AI access over MCP** *(opt-in)* — a built-in Model Context Protocol server lets Claude Code, Codex, Claude Desktop and other MCP clients list buckets and read objects through the accounts you enable. See [MCP server](#mcp-server--ai-access).
@@ -58,7 +58,7 @@ Object storage tools tend to be web consoles, command-line tools or cross-platfo
 | Cloudflare R2, Ceph RGW, Wasabi, Tencent COS (S3 API), other S3-compatible | S3 REST | AWS SigV4 | Presets; same code path as MinIO |
 | Alibaba Cloud OSS | OSS REST | `OSS4-HMAC-SHA256` (V4), HMAC-SHA1 (V1) | ✅ Vectors from `alibabacloud-oss-v2` (cross-checked with `oss2`) and `oss2`; request-construction tests. Not exercised against a live OSS endpoint in CI. |
 
-CcinnBucket runs on **macOS 14 Sonoma or later** (Apple silicon and Intel).
+Cloudtray runs on **macOS 14 Sonoma or later** (Apple silicon and Intel).
 
 ## Screenshots
 
@@ -78,12 +78,12 @@ CcinnBucket runs on **macOS 14 Sonoma or later** (Apple silicon and Intel).
 
 ## Installation
 
-1. Download `CcinnBucket-<version>.dmg` (or the `.zip`) from the [latest release](https://github.com/whiteCcinn/ccinnbucket/releases/latest).
-2. Open the disk image and drag **CcinnBucket** into **Applications**.
+1. Download `Cloudtray-<version>.dmg` (or the `.zip`) from the [latest release](https://github.com/whiteCcinn/ccinnbucket/releases/latest).
+2. Open the disk image and drag **Cloudtray** into **Applications**.
 3. The app is ad-hoc signed but not notarized. The first time, right-click the app and choose **Open**, or run:
 
    ```bash
-   xattr -dr com.apple.quarantine /Applications/CcinnBucket.app
+   xattr -dr com.apple.quarantine /Applications/Cloudtray.app
    ```
 
 Each release lists SHA-256 checksums in `SHA256SUMS.txt`.
@@ -92,9 +92,9 @@ Each release lists SHA-256 checksums in `SHA256SUMS.txt`.
 
 > Updates are turned off in this build (`UpdateController.isEnabled`): the author's releases would replace local changes. With them turned on:
 
-Choose **CcinnBucket → Check for Updates…**. If a newer release exists, CcinnBucket shows what's new. **Download & Open** saves the disk image to your Downloads folder, checks it against the release's `SHA256SUMS.txt`, and opens it. Quit CcinnBucket, then drag the new version onto **Applications**.
+Choose **Cloudtray → Check for Updates…**. If a newer release exists, Cloudtray shows what's new. **Download & Open** saves the disk image to your Downloads folder, checks it against the release's `SHA256SUMS.txt`, and opens it. Quit Cloudtray, then drag the new version onto **Applications**.
 
-CcinnBucket also checks quietly once a day; turn this off in **Settings → General → Updates**. The check contacts only GitHub's public releases API, and you can **Skip This Version**.
+Cloudtray also checks quietly once a day; turn this off in **Settings → General → Updates**. The check contacts only GitHub's public releases API, and you can **Skip This Version**.
 
 The project page, release notes and issue tracker are also in the **Help** menu and the About window.
 
@@ -108,7 +108,7 @@ Useful shortcuts: **⌘[ / ⌘]** back/forward · **⌘↑** enclosing folder ·
 
 ## MCP server / AI access
 
-CcinnBucket includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI tools can browse and read your object storage through your saved accounts. It is the same app binary started with the `mcp` subcommand; it runs headless over stdio and needs no extra installation.
+Cloudtray includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI tools can browse and read your object storage through your saved accounts. It is the same app binary started with the `mcp` subcommand; it runs headless over stdio and needs no extra installation.
 
 **1. Enable an account.** Accounts are **off** by default. In the account editor (or **Settings → MCP**) set *AI access via MCP* to **Read-only** or **Read & write**.
 
@@ -116,21 +116,21 @@ CcinnBucket includes a [Model Context Protocol](https://modelcontextprotocol.io)
 
 ```bash
 # Claude Code
-claude mcp add ccinnbucket -- "/Applications/CcinnBucket.app/Contents/MacOS/CcinnBucket" mcp
+claude mcp add cloudtray -- "/Applications/Cloudtray.app/Contents/MacOS/Cloudtray" mcp
 ```
 
 ```toml
 # Codex (~/.codex/config.toml)
-[mcp_servers.ccinnbucket]
-command = "/Applications/CcinnBucket.app/Contents/MacOS/CcinnBucket"
+[mcp_servers.cloudtray]
+command = "/Applications/Cloudtray.app/Contents/MacOS/Cloudtray"
 args = ["mcp"]
 ```
 
 ```json
 {
   "mcpServers": {
-    "ccinnbucket": {
-      "command": "/Applications/CcinnBucket.app/Contents/MacOS/CcinnBucket",
+    "cloudtray": {
+      "command": "/Applications/Cloudtray.app/Contents/MacOS/Cloudtray",
       "args": ["mcp"]
     }
   }
@@ -158,7 +158,7 @@ The JSON form works for Claude Desktop (`claude_desktop_config.json`) and most o
 
 - Consent is per account and **enforced by the app**: disabled accounts are invisible, read-only accounts get a storage client that refuses every write before a request is sent, and an account's own read-only flag (or `--read-only`) caps AI access. Changes in the app apply to running AI clients immediately.
 - Hard limits: at most 1,000 entries per listing call, 256 KiB of text per read, 1 MiB per write, 100 keys per delete, a 30-second timeout per call, and results capped at 256 KB (pages shrink rather than skip data).
-- Secrets stay in the Keychain and are never sent to the client or logged. Every tool call (time, account, tool, bucket/key arguments, duration, error — never object contents) is appended to `~/Library/Application Support/CcinnBucket/mcp-audit.jsonl`.
+- Secrets stay in the Keychain and are never sent to the client or logged. Every tool call (time, account, tool, bucket/key arguments, duration, error — never object contents) is appended to `~/Library/Application Support/Cloudtray/mcp-audit.jsonl`.
 - Only protocol messages are written to standard output; the server exits when the client closes the connection.
 
 ## Building from source
@@ -167,7 +167,7 @@ Requirements: macOS 14+, Xcode 16 or later (Swift 6). No third-party packages.
 
 ```bash
 git clone https://github.com/whiteCcinn/ccinnbucket.git
-cd ccinnbucket
+cd cloudtray
 swift build                          # debug build
 swift test --skip IntegrationTests   # unit tests
 scripts/build-app.sh --open          # build, install to /Applications and launch
@@ -179,7 +179,7 @@ scripts/package-release.sh 1.0.0     # universal .app, .zip, .dmg and checksums 
 Docker is required. The script starts a MinIO container bound to `127.0.0.1:19900` and seeds a demo tree, a bucket with 50,000 objects, unicode and special-character keys, a versioned bucket and an incomplete multipart upload:
 
 ```bash
-eval "$(scripts/storage-up.sh)"   # exports CCINNBUCKET_IT_* variables
+eval "$(scripts/storage-up.sh)"   # exports CLOUDTRAY_IT_* variables
 swift build                       # the MCP test drives the built binary
 swift test --filter IntegrationTests
 scripts/storage-down.sh
@@ -187,7 +187,7 @@ scripts/storage-down.sh
 
 The suite covers paging through 50,000 keys, V1 listing, special keys, 300 MiB multipart round trips, pause/resume and abort, gzip-encoded objects, versions, settings, clock-skew and region correction, presigned links and a full MCP session against the built binary. Never point it at a real cloud account.
 
-The MCP tests use two variables that are **for tests only**: `CCINNBUCKET_ACCOUNTS_DIR` (read accounts from another folder) and `CCINNBUCKET_TEST_INSECURE_SECRETS` (secrets from a JSON string instead of the Keychain). Never use them with real credentials.
+The MCP tests use two variables that are **for tests only**: `CLOUDTRAY_ACCOUNTS_DIR` (read accounts from another folder) and `CLOUDTRAY_TEST_INSECURE_SECRETS` (secrets from a JSON string instead of the Keychain). Never use them with real credentials.
 
 Signature tests use reference vectors produced by the official SDKs (`scripts/vectors/generate_signing_vectors.py`, run in a throw-away virtualenv; the SDKs are not project dependencies).
 
@@ -196,8 +196,8 @@ Codec tests decode fixtures made with the real `gzip` and `zstd` tools (`scripts
 ## Architecture
 
 ```
-CcinnBucket (SwiftUI + AppKit app; `CcinnBucket mcp` runs the MCP server headless)
- └─ CcinnBucketKit   accounts & Keychain, credential import, connection export, navigation, streaming previews and text saving, transfer queue, MCP server and tools
+Cloudtray (SwiftUI + AppKit app; `Cloudtray mcp` runs the MCP server headless)
+ └─ CloudtrayKit   accounts & Keychain, credential import, connection export, navigation, streaming previews and text saving, transfer queue, MCP server and tools
      ├─ StorageKit   URLSession transport, retries & clock skew, S3/OSS dialects, XML, listing, multipart & download engines
      │   └─ StorageSigning   AWS SigV4, OSS V4/V1, presigning (pure, no I/O)
      └─ Decompression   streaming gzip (RFC 1952) and Zstandard (RFC 8878) decoders, encoders for saving edits (pure, no I/O)
@@ -231,7 +231,7 @@ Native macOS clients built with the same care:
 | [CcinnMongo](https://github.com/whiteCcinn/ccinnmongo) | Native MongoDB client for every server from 2.6 to 8.x (legacy OP_QUERY and modern OP_MSG). |
 | [CcinnStarRocks](https://github.com/whiteCcinn/ccinnstarrocks) | Native StarRocks client: partitions, tablets & skew, async/sync materialized views, running tasks, SQL with completion and charts. |
 | [CcinnRedis](https://github.com/whiteCcinn/ccinnredis) | Native Redis client for Redis 2.8 → 8.x and Valkey; standalone, Sentinel, Cluster and proxies. |
-| **CcinnBucket** (this project) | Object storage browser for Amazon S3 / S3-compatible services and Alibaba Cloud OSS. |
+| **Cloudtray** (this project) | Object storage browser for Amazon S3 / S3-compatible services and Alibaba Cloud OSS. |
 | [CcinnMysql](https://github.com/whiteCcinn/ccinnmysql) | Native MySQL, MariaDB and Percona client for 5.5 → 9.x: TLS and every auth plugin, InnoDB locks, top statements, replication, visual EXPLAIN and safe inline editing. |
 | [CcinnPsql](https://github.com/whiteCcinn/ccinnpsql) | Native PostgreSQL client for 9.6 → 18: blocking trees, index and bloat insights, replication and slots, visual EXPLAIN ANALYZE, PgBouncer and Pgpool awareness. |
 | [CcinnClickHouse](https://github.com/whiteCcinn/ccinnclickhouse) | Native ClickHouse client for 22.8 → 26.x: engine families, parts and compression, merges, mutations, replication, query-log analysis and cluster topology. |

@@ -1,10 +1,10 @@
-import CcinnBucketKit
+import CloudtrayKit
 import Foundation
 import os
 import StorageKit
 import Testing
 
-/// Drives `CcinnBucket mcp` as a subprocess over stdio against the MinIO test container.
+/// Drives `Cloudtray mcp` as a subprocess over stdio against the MinIO test container.
 /// The account store points at a temp folder and secrets come from the documented test-only variable.
 final class MCPProcess: Sendable {
     private let process: Process
@@ -72,10 +72,10 @@ final class MCPProcess: Sendable {
     }
 
     static func binary() -> URL? {
-        if let path = ProcessInfo.processInfo.environment["CCINNBUCKET_BINARY"] { return URL(fileURLWithPath: path) }
+        if let path = ProcessInfo.processInfo.environment["CLOUDTRAY_BINARY"] { return URL(fileURLWithPath: path) }
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let candidates = [".build/debug/CcinnBucket", ".build/arm64-apple-macosx/debug/CcinnBucket", ".build/out/Products/Debug/CcinnBucket",
-                          ".build/x86_64-apple-macosx/debug/CcinnBucket"]
+        let candidates = [".build/debug/Cloudtray", ".build/arm64-apple-macosx/debug/Cloudtray", ".build/out/Products/Debug/Cloudtray",
+                          ".build/x86_64-apple-macosx/debug/Cloudtray"]
         return candidates.map { root.appendingPathComponent($0) }.first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 }
@@ -91,7 +91,7 @@ struct MCPSubprocessTests {
 
     @Test("full session: initialize, tools, listing, reading, write gating, presign, audit, clean exit")
     func session() async throws {
-        let binary = try #require(MCPProcess.binary(), "build the app first (swift build) or set CCINNBUCKET_BINARY")
+        let binary = try #require(MCPProcess.binary(), "build the app first (swift build) or set CLOUDTRAY_BINARY")
         let directory = try IT.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         var readOnly = StorageAccount(kind: .minio, name: "Local MinIO", accessKeyID: IT.credentials.accessKeyID)
@@ -113,7 +113,7 @@ struct MCPSubprocessTests {
         ])
 
         let initialize = try await server.request(1, "initialize", #"{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"it","version":"1"}}"#)
-        #expect(initialize["result"]?["serverInfo"]?["name"]?.stringValue == "ccinnbucket")
+        #expect(initialize["result"]?["serverInfo"]?["name"]?.stringValue == "cloudtray")
         try server.send(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
         let tools = try await server.request(2, "tools/list")
         #expect(tools["result"]?["tools"]?.arrayValue?.count == 10)
@@ -135,7 +135,7 @@ struct MCPSubprocessTests {
         #expect(next["objects"]?.arrayValue?.first?["key"]?.stringValue == "bulk/obj-001000.txt")
 
         let readme = try #require(Self.payload(try await server.call(9, "read_object_text", #"{"connection":"Local MinIO","bucket":"ccinn-demo","key":"docs/README.md"}"#)))
-        #expect(readme["text"]?.stringValue?.contains("CcinnBucket demo") == true)
+        #expect(readme["text"]?.stringValue?.contains("Cloudtray demo") == true)
         let unicode = try #require(Self.payload(try await server.call(10, "read_object_text", #"{"connection":"Local MinIO","bucket":"ccinn-demo","key":"unicode/日本語 フォルダ/メモ.txt"}"#)))
         #expect(unicode["text"]?.stringValue == "日本語のテキスト\n")
         #expect(Self.isError(try await server.call(11, "read_object_text", #"{"connection":"Local MinIO","bucket":"ccinn-demo","key":"photos/cover.png"}"#)))

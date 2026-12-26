@@ -10,24 +10,24 @@ import Testing
 ///     eval "$(scripts/storage-up.sh)"
 ///     swift test --filter IntegrationTests
 ///
-/// Skipped unless `CCINNBUCKET_IT` is set. Never point these at a real cloud account.
+/// Skipped unless `CLOUDTRAY_IT` is set. Never point these at a real cloud account.
 enum IT {
     static let environment = ProcessInfo.processInfo.environment
-    static let enabled = environment["CCINNBUCKET_IT"] != nil
-    static let bulkCount = Int(environment["CCINNBUCKET_IT_BULK_COUNT"] ?? "") ?? 50_000
+    static let enabled = environment["CLOUDTRAY_IT"] != nil
+    static let bulkCount = Int(environment["CLOUDTRAY_IT_BULK_COUNT"] ?? "") ?? 50_000
 
     static var endpoint: StorageEndpoint {
-        StorageEndpoint(string: environment["CCINNBUCKET_IT_ENDPOINT"] ?? "http://127.0.0.1:19900")
+        StorageEndpoint(string: environment["CLOUDTRAY_IT_ENDPOINT"] ?? "http://127.0.0.1:19900")
             ?? StorageEndpoint(scheme: "http", host: "127.0.0.1", port: 19900)
     }
 
     static var credentials: SigningCredentials {
-        SigningCredentials(accessKeyID: environment["CCINNBUCKET_IT_ACCESS_KEY"] ?? "ccinnbucket",
-                           secretAccessKey: environment["CCINNBUCKET_IT_SECRET_KEY"] ?? "ccinnbucket-local-secret")
+        SigningCredentials(accessKeyID: environment["CLOUDTRAY_IT_ACCESS_KEY"] ?? "cloudtray",
+                           secretAccessKey: environment["CLOUDTRAY_IT_SECRET_KEY"] ?? "cloudtray-local-secret")
     }
 
     static func configuration(region: String? = nil, listVersion: ListAPIVersion = .automatic) -> StorageConfiguration {
-        StorageConfiguration(provider: .s3, endpoint: endpoint, region: region ?? environment["CCINNBUCKET_IT_REGION"] ?? "us-east-1",
+        StorageConfiguration(provider: .s3, endpoint: endpoint, region: region ?? environment["CLOUDTRAY_IT_REGION"] ?? "us-east-1",
                              addressing: .path, listAPIVersion: listVersion)
     }
 
@@ -65,7 +65,7 @@ enum IT {
     }
 
     static func temporaryDirectory() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ccinnbucket-it-\(UUID().uuidString)", isDirectory: true)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cloudtray-it-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

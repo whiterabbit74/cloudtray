@@ -77,7 +77,7 @@ struct AWSSigV4Tests {
     func headerSelection() {
         let signer = AWSSigV4Signer(credentials: SigningCredentials(accessKeyID: "AK", secretAccessKey: "SK"), region: "us-east-1")
         let request = SigningRequest(method: "GET", host: "b.s3.amazonaws.com", path: "/k", headers: [
-            HTTPHeader("User-Agent", "CcinnBucket/1.0"), HTTPHeader("Expect", "100-continue"),
+            HTTPHeader("User-Agent", "Cloudtray/1.0"), HTTPHeader("Expect", "100-continue"),
             HTTPHeader("X-Amz-Meta-A", "one"), HTTPHeader("x-amz-meta-a", "two"),
         ])
         let result = signer.sign(request, payloadHash: PayloadHash.empty, date: Date(timeIntervalSince1970: 0))

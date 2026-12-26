@@ -20,7 +20,7 @@ public final class URLSessionTransport: HTTPTransport {
         public var userAgent: String
 
         public init(maximumConnectionsPerHost: Int = 16, resourceTimeout: TimeInterval = 6 * 3600,
-                    userAgent: String = "CcinnBucket/1.0 (macOS)") {
+                    userAgent: String = "Cloudtray/1.0 (macOS)") {
             self.maximumConnectionsPerHost = maximumConnectionsPerHost
             self.resourceTimeout = resourceTimeout
             self.userAgent = userAgent
@@ -40,7 +40,7 @@ public final class URLSessionTransport: HTTPTransport {
         sessionConfiguration.httpAdditionalHeaders = ["User-Agent": configuration.userAgent]
         let router = TaskRouter()
         let queue = OperationQueue()
-        queue.name = "CcinnBucket.URLSessionTransport"
+        queue.name = "Cloudtray.URLSessionTransport"
         queue.maxConcurrentOperationCount = 1
         self.router = router
         self.session = URLSession(configuration: sessionConfiguration, delegate: router, delegateQueue: queue)

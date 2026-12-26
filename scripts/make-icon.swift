@@ -1,4 +1,4 @@
-// Renders the CcinnBucket app icon (all macOS iconset sizes) with AppKit.
+// Renders the Cloudtray app icon (all macOS iconset sizes) with AppKit.
 // Usage: swift scripts/make-icon.swift <output.iconset> [preview.png]
 import AppKit
 

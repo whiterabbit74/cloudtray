@@ -191,7 +191,7 @@ struct OperationTests {
 
     @Test("download writes only successful bodies to the file and validates Content-Range")
     func downloadToFile() async throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ccinnbucket-test-\(UUID().uuidString)")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cloudtray-test-\(UUID().uuidString)")
         FileManager.default.createFile(atPath: url.path, contents: Data(repeating: 0x2E, count: 20))
         defer { try? FileManager.default.removeItem(at: url) }
         let descriptor = open(url.path, O_RDWR)

@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Builds a universal CcinnBucket.app and packages it for a GitHub release.
+# Builds a universal Cloudtray.app and packages it for a GitHub release.
 #
 #   scripts/package-release.sh 1.0.0
 #
 # Produces in ./dist:
-#   CcinnBucket-<version>.dmg            drag-to-Applications disk image
-#   CcinnBucket-<version>-macOS.zip      zipped app bundle
+#   Cloudtray-<version>.dmg            drag-to-Applications disk image
+#   Cloudtray-<version>-macOS.zip      zipped app bundle
 #   SHA256SUMS.txt                      checksums of the above
 set -euo pipefail
 
 VERSION="${1:?usage: scripts/package-release.sh <version>}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
-APP_NAME="CcinnBucket"
+APP_NAME="Cloudtray"
 
-CCINNBUCKET_VERSION="$VERSION" "$ROOT/scripts/build-app.sh" --universal --no-install
+CLOUDTRAY_VERSION="$VERSION" "$ROOT/scripts/build-app.sh" --universal --no-install
 
 cd "$DIST"
 rm -f "$APP_NAME-$VERSION.dmg" "$APP_NAME-$VERSION-macOS.zip" SHA256SUMS.txt
