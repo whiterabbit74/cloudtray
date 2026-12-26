@@ -313,6 +313,10 @@ enum BucketTools {
         let bucket = try args.requiredString("bucket")
         let keys = try args.stringArray("keys")
         guard (1...MCPLimits.maximumDeleteKeys).contains(keys.count) else { throw ToolError("Pass between 1 and \(MCPLimits.maximumDeleteKeys) keys.") }
+        // Where folders are real, such a key would take everything in the folder with it.
+        if storage.capabilities.supports(.nativeFolders), let folder = keys.first(where: { $0.hasSuffix("/") }) {
+            throw StorageError.invalidRequest("“\(folder)” is a folder. Only single files can be deleted with this tool.")
+        }
         let result = try await storage.deleteObjects(bucket: bucket, objects: Set(keys).sorted().map { ObjectReference(key: $0) })
         return Outcome(payload: [
             "bucket": .string(bucket),

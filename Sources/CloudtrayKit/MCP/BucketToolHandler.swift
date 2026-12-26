@@ -30,7 +30,7 @@ public actor BucketToolHandler: MCPToolHandler {
 
     public init(accounts: [StorageAccount], credentials: @escaping @Sendable (StorageAccount) -> SigningCredentials?,
                 defaultConnection: String? = nil, forceReadOnly: Bool = false, audit: MCPAuditLog? = nil,
-                storageFactory: @escaping StorageFactory = BucketToolHandler.makeStorage) {
+                storageFactory: @escaping StorageFactory = BucketToolHandler.makeStorage()) {
         self.init(accountsSource: { accounts }, credentials: credentials, defaultConnection: defaultConnection, forceReadOnly: forceReadOnly,
                   audit: audit, storageFactory: storageFactory)
     }
@@ -40,7 +40,7 @@ public actor BucketToolHandler: MCPToolHandler {
     public init(accountsSource: @escaping @Sendable () -> [StorageAccount],
                 credentials: @escaping @Sendable (StorageAccount) -> SigningCredentials?,
                 defaultConnection: String? = nil, forceReadOnly: Bool = false, audit: MCPAuditLog? = nil,
-                storageFactory: @escaping StorageFactory = BucketToolHandler.makeStorage) {
+                storageFactory: @escaping StorageFactory = BucketToolHandler.makeStorage()) {
         self.accountsSource = accountsSource
         self.credentials = credentials
         self.defaultConnection = defaultConnection
@@ -50,10 +50,14 @@ public actor BucketToolHandler: MCPToolHandler {
     }
 
     /// Production storage: a real client, wrapped read-only unless the effective access allows writes.
-    public static let makeStorage: StorageFactory = { account, credentials in
-        var account = account
-        if account.mcpAccess != .readWrite { account.isReadOnly = true }
-        return try account.makeStorage(credentials: credentials)
+    /// - Parameter tokenSaver: keeps session tokens that a service replaces.
+    public static func makeStorage(tokenSaver: @escaping @Sendable (StorageAccount) -> ProviderDescriptor.SaveToken = { _ in { _ in } }) -> StorageFactory {
+        { account, credentials in
+            let saveToken = tokenSaver(account)
+            var account = account
+            if account.mcpAccess != .readWrite { account.isReadOnly = true }
+            return try account.makeStorage(credentials: credentials, saveToken: saveToken)
+        }
     }
 
     // MARK: Access

@@ -87,7 +87,7 @@ struct AccountsView: View {
             .listStyle(.sidebar)
             .overlay {
                 if store.accounts.isEmpty {
-                    ContentUnavailableView("No Accounts", systemImage: "shippingbox", description: Text("Add an S3, S3-compatible or OSS account."))
+                    ContentUnavailableView("No Accounts", systemImage: "shippingbox", description: Text("Add an object store or a cloud drive."))
                 }
             }
             VStack(spacing: 8) {
@@ -220,7 +220,7 @@ private struct WelcomeView: View {
             AppLogo(size: 92)
             VStack(spacing: 6) {
                 Text("Welcome to Cloudtray").font(.largeTitle.weight(.semibold))
-                Text("A native object storage client for Amazon S3, S3-compatible services and Alibaba Cloud OSS.")
+                Text("Your object stores and cloud drives as folders, in one native app.")
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 12) {
@@ -281,6 +281,7 @@ struct AccountEditorView: View {
                             if preset.dialect == .oss { ossSection }
                             credentialsSection
                         }
+                        if let service = draft.account.kind.oauth { signInSection(service) }
                         optionsSection
                         aiAccessSection
                     }
@@ -429,6 +430,40 @@ struct AccountEditorView: View {
     }
 
     @ViewBuilder
+    private func signInSection(_ service: OAuthService) -> some View {
+        Section {
+            TextField("Client ID", text: Binding(get: { draft.account.accessKeyID }, set: { draft.changeClient(id: $0) }))
+            SecureField("Client secret", text: $draft.secretAccessKey, prompt: Text(service.needsClientSecret ? "" : "optional"))
+            if let port = service.redirectPort {
+                LabeledContent("Redirect URI") {
+                    Text(service.redirectURI(port: port)).font(Theme.monospacedSmall).textSelection(.enabled)
+                }
+            }
+            LabeledContent(draft.sessionToken.isEmpty ? "Not signed in" : "Signed in") {
+                if draft.isSigningIn {
+                    ProgressView().controlSize(.small)
+                    Text("Continue in the browser").foregroundStyle(.secondary)
+                    Button("Cancel") { draft.cancelSignIn() }
+                } else {
+                    Button(draft.sessionToken.isEmpty ? "Sign In…" : "Sign In Again…") { draft.signIn() }
+                        .disabled(draft.account.accessKeyID.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        } header: {
+            Text("Sign-In")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(service.clientSetupHint)
+                Link("Create a client ID", destination: service.clientSetupURL)
+                Text("The client secret and the sign-in are stored only in your macOS Keychain.")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
     private var optionsSection: some View {
         Section("Options") {
             if draft.account.kind.accessKeys != nil {
@@ -485,7 +520,7 @@ struct AccountEditorView: View {
         case .running:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Listing buckets…").foregroundStyle(.secondary)
+                Text("Connecting…").foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { draft.cancelTest() }.buttonStyle(.borderless)
             }
@@ -530,7 +565,8 @@ struct AccountEditorView: View {
     private func save() -> StorageAccount? {
         do {
             let saved = try store.save(draft.accountToSave(latest: store.account(id: draft.accountID)),
-                                       secretAccessKey: draft.credentials.secretAccessKey, sessionToken: draft.credentials.sessionToken)
+                                       secretAccessKey: draft.credentials.secretAccessKey, sessionToken: draft.tokenToSave)
+            draft.didSave()
             saveError = nil
             onSaved(saved)
             return saved

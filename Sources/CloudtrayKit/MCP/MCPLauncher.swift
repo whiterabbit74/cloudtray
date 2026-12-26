@@ -39,7 +39,8 @@ public enum MCPLauncher {
         }
         let handler = BucketToolHandler(accountsSource: { source.current() }, credentials: credentials, defaultConnection: value("--profile"),
                                         forceReadOnly: arguments.contains("--read-only"),
-                                        audit: MCPAuditLog(url: directory.appendingPathComponent("mcp-audit.jsonl")))
+                                        audit: MCPAuditLog(url: directory.appendingPathComponent("mcp-audit.jsonl")),
+                                        storageFactory: BucketToolHandler.makeStorage(tokenSaver: repository.tokenSaver(for:)))
         let server = MCPServer(handler: handler, version: version, output: writeLine)
         let enabled = accounts.filter { $0.mcpAccess != .disabled }.count
         log("cloudtray mcp: \(enabled) of \(accounts.count) accounts enabled for AI access\(arguments.contains("--read-only") ? " (read-only)" : "")")

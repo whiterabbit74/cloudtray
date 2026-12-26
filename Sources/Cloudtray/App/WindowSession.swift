@@ -12,8 +12,8 @@ enum AccountOpener {
     }
 
     /// Connects by listing buckets; when listing is denied but a default bucket is set, checks that bucket instead.
-    static func open(account: StorageAccount, credentials: SigningCredentials) async throws -> Opened {
-        let storage = try account.makeStorage(credentials: credentials)
+    static func open(account: StorageAccount, credentials: SigningCredentials, saveToken: @escaping ProviderDescriptor.SaveToken) async throws -> Opened {
+        let storage = try account.makeStorage(credentials: credentials, saveToken: saveToken)
         do {
             let buckets = try await storage.listBuckets()
             return Opened(storage: storage, buckets: buckets)
@@ -66,7 +66,8 @@ final class WindowSession {
         phase = .connecting(name: account.displayName)
         connectTask = Task {
             do {
-                let opened = try await AccountOpener.open(account: account, credentials: credentials)
+                let opened = try await AccountOpener.open(account: account, credentials: credentials,
+                                                            saveToken: store.repository.tokenSaver(for: account))
                 guard !Task.isCancelled else { return }
                 store.markConnected(account.id)
                 // Only saved accounts can be connected again, so only their transfers are kept.
@@ -110,7 +111,8 @@ final class WindowSession {
 
     private func storedCredentials(for account: StorageAccount, store: AccountStore) -> SigningCredentials? {
         if let credentials = store.repository.credentials(for: account) { return credentials }
-        connectError = "No secret access key is stored for “\(account.displayName)”. Edit the account and enter it."
+        connectError = account.kind.oauth == nil ? "No secret access key is stored for “\(account.displayName)”. Edit the account and enter it."
+            : "“\(account.displayName)” is not signed in. Open the account and sign in."
         return nil
     }
 

@@ -4,7 +4,7 @@ import StorageKit
 /// Amazon S3, S3-compatible services and Alibaba Cloud OSS.
 extension ProviderDescriptor {
     static func objectStore(_ displayName: String, symbolName: String, _ preset: AccessKeyPreset) -> ProviderDescriptor {
-        ProviderDescriptor(displayName: displayName, symbolName: symbolName, signIn: .accessKeys(preset)) { account, credentials in
+        ProviderDescriptor(displayName: displayName, symbolName: symbolName, signIn: .accessKeys(preset)) { account, credentials, _ in
             ObjectStorageClient(configuration: try account.storageConfiguration(), credentials: credentials, transport: URLSessionTransport())
         }
     }

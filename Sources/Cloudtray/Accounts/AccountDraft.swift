@@ -1,3 +1,4 @@
+import AppKit
 import CloudtrayKit
 import Foundation
 import Observation
@@ -23,14 +24,22 @@ final class AccountDraft {
     var sessionToken: String
     var testState: TestState = .idle
     private var testTask: Task<Void, Never>?
+    private(set) var isSigningIn = false
+    private var signInTask: Task<Void, Never>?
+    private let repository: AccountRepository
+    /// The token as last read from or written to the Keychain.
+    private var storedToken: String
 
     init(account existing: StorageAccount?, store: AccountStore, kind: AccountKind = .amazonS3) {
+        repository = store.repository
         accountID = existing?.id
         let initial = existing ?? StorageAccount(kind: kind)
         base = initial
         account = initial
         secretAccessKey = existing.flatMap(store.secretAccessKey(for:)) ?? ""
-        sessionToken = existing.flatMap(store.sessionToken(for:)) ?? ""
+        let token = existing.flatMap(store.sessionToken(for:)) ?? ""
+        sessionToken = token
+        storedToken = token
     }
 
     /// Switches provider preset, keeping name, colour and keys but resetting provider-specific defaults.
@@ -51,6 +60,15 @@ final class AccountDraft {
         updated.partSizeMiB = account.partSizeMiB
         account = updated
         testState = .idle
+        cancelSignIn()
+    }
+
+    /// A sign-in belongs to the client it was made with.
+    func changeClient(id: String) {
+        guard id != account.accessKeyID else { return }
+        account.accessKeyID = id
+        sessionToken = ""
+        cancelSignIn()
     }
 
     var validationErrors: [String] {
@@ -74,6 +92,13 @@ final class AccountDraft {
     /// Whether the user changed any field since the editor opened.
     var hasEdits: Bool { account != base }
 
+    /// The token to save. An untouched one is read again: a connection may have renewed it since the editor opened.
+    var tokenToSave: String? {
+        sessionToken == storedToken ? repository.sessionToken(for: account) ?? credentials.sessionToken : credentials.sessionToken
+    }
+
+    func didSave() { storedToken = sessionToken }
+
     /// The account to save: the user's edits applied on top of the newest stored version.
     func accountToSave(latest: StorageAccount?) -> StorageAccount {
         guard let latest else { return normalizedAccount() }
@@ -95,10 +120,18 @@ final class AccountDraft {
         testTask?.cancel()
         let account = normalizedAccount()
         let credentials = credentials
+        let isStoredToken = credentials.sessionToken == repository.sessionToken(for: account)
+        let saveStored = repository.tokenSaver(for: account)
+        let saveToken: ProviderDescriptor.SaveToken = { [weak self] token in
+            if isStoredToken { saveStored(token) }
+            Task { @MainActor in
+                if self?.sessionToken == credentials.sessionToken { self?.sessionToken = token }
+            }
+        }
         testState = .running
         testTask = Task {
             do {
-                let opened = try await AccountOpener.open(account: account, credentials: credentials)
+                let opened = try await AccountOpener.open(account: account, credentials: credentials, saveToken: saveToken)
                 guard !Task.isCancelled else { return }
                 var message = "Connected to \(account.effectiveEndpointDescription)"
                 if account.kind.accessKeys != nil { message += " · \(opened.buckets.count.formatted()) bucket\(opened.buckets.count == 1 ? "" : "s")" }
@@ -110,6 +143,38 @@ final class AccountDraft {
                 testState = .failed(describe(error))
             }
         }
+    }
+
+    /// Signs in on the service's website; the tokens are saved to the Keychain with the account.
+    func signIn() {
+        guard let service = account.kind.oauth else { return }
+        signInTask?.cancel()
+        let kind = account.kind
+        let client = OAuthClient(id: credentials.accessKeyID, secret: credentials.secretAccessKey)
+        isSigningIn = true
+        testState = .idle
+        signInTask = Task {
+            do {
+                let tokens = try await OAuthSignIn(service: service, client: client).run { url in
+                    _ = await MainActor.run { NSWorkspace.shared.open(url) }
+                }
+                guard !Task.isCancelled, account.kind == kind else { return }
+                sessionToken = tokens.storedValue
+                isSigningIn = false
+                NSApp.activate()
+                test()
+            } catch {
+                guard !Task.isCancelled else { return }
+                isSigningIn = false
+                testState = .failed(describe(error))
+            }
+        }
+    }
+
+    func cancelSignIn() {
+        signInTask?.cancel()
+        signInTask = nil
+        isSigningIn = false
     }
 
     func cancelTest() {

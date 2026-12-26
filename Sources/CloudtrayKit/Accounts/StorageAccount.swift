@@ -43,6 +43,7 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case tencentCOS
     case otherS3
     case alibabaOSS
+    case googleDrive
 
     public var id: String { rawValue }
 
@@ -56,6 +57,7 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .tencentCOS: .tencentCOS
         case .otherS3: .otherS3
         case .alibabaOSS: .alibabaOSS
+        case .googleDrive: .googleDrive
         }
     }
 

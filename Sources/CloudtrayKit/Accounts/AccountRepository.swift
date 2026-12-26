@@ -146,6 +146,15 @@ public final class AccountRepository: Sendable {
         try? secrets.secret(for: SecretKey(accountID: account.id, kind: .sessionToken))
     }
 
+    /// Keeps a refresh token that the service replaced while the account was in use. Only for saved accounts: one that is
+    /// being tried out (or was deleted meanwhile) must not leave a secret behind.
+    public func tokenSaver(for account: StorageAccount) -> ProviderDescriptor.SaveToken {
+        { [self] token in
+            guard sessionToken(for: account)?.isEmpty == false else { return }
+            try? secrets.setSecret(token, for: SecretKey(accountID: account.id, kind: .sessionToken))
+        }
+    }
+
     /// Signing credentials for an account, or nil when no secret is stored.
     public func credentials(for account: StorageAccount) -> SigningCredentials? {
         let secret = secretAccessKey(for: account) ?? ""

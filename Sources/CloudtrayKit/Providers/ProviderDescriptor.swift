@@ -16,15 +16,28 @@ public struct ProviderDescriptor: Sendable {
     public var displayName: String
     public var symbolName: String
     public var signIn: SignIn
+    /// Saves the account's session token when the service replaces it.
+    public typealias SaveToken = @Sendable (String) -> Void
     /// Builds the client. Called for every connection, so it must not do any I/O.
-    public var makeStorage: @Sendable (StorageAccount, SigningCredentials) throws -> any ObjectStorage
+    public var makeStorage: @Sendable (StorageAccount, SigningCredentials, @escaping SaveToken) throws -> any ObjectStorage
 
     public init(displayName: String, symbolName: String, signIn: SignIn,
-                makeStorage: @escaping @Sendable (StorageAccount, SigningCredentials) throws -> any ObjectStorage) {
+                makeStorage: @escaping @Sendable (StorageAccount, SigningCredentials, @escaping SaveToken) throws -> any ObjectStorage) {
         self.displayName = displayName
         self.symbolName = symbolName
         self.signIn = signIn
         self.makeStorage = makeStorage
+    }
+
+    /// A service that is signed in to on its website.
+    static func drive(_ displayName: String, symbolName: String, _ service: OAuthService,
+                      make: @escaping @Sendable (OAuthClient, OAuthTokens, @escaping @Sendable (OAuthTokens) -> Void) -> any ObjectStorage) -> ProviderDescriptor {
+        ProviderDescriptor(displayName: displayName, symbolName: symbolName, signIn: .oauth(service)) { _, credentials, saveToken in
+            guard let tokens = credentials.sessionToken.flatMap(OAuthTokens.init(storedValue:)) else {
+                throw StorageError(kind: .invalidRequest, code: "SignInExpired", message: "Open the account's settings and sign in.")
+            }
+            return make(OAuthClient(id: credentials.accessKeyID, secret: credentials.secretAccessKey), tokens) { saveToken($0.storedValue) }
+        }
     }
 }
 
@@ -45,8 +58,9 @@ public struct AccessKeyPreset: Sendable {
 
 extension StorageAccount {
     /// The client for this account; read-only accounts are wrapped so that no change reaches the service.
-    public func makeStorage(credentials: SigningCredentials) throws -> any ObjectStorage {
-        let storage = try kind.descriptor.makeStorage(self, credentials)
+    /// - Parameter saveToken: keeps a session token that the service replaced (see `AccountRepository.tokenSaver`).
+    public func makeStorage(credentials: SigningCredentials, saveToken: @escaping ProviderDescriptor.SaveToken) throws -> any ObjectStorage {
+        let storage = try kind.descriptor.makeStorage(self, credentials, saveToken)
         return isReadOnly ? ReadOnlyStorage(storage) : storage
     }
 }
