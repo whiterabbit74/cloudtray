@@ -1,3 +1,5 @@
+> 本文档描述的是原项目 [CcinnBucket](https://github.com/whiteCcinn/ccinnbucket)，尚未针对 Cloudtray 更新。当前说明请参阅 [README.md](README.md)。
+
 <p align="center">
   <img src="docs/images/icon.png" width="128" height="128" alt="CcinnBucket 图标">
 </p>

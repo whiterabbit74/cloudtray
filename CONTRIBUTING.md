@@ -8,7 +8,7 @@ Thanks for taking the time to contribute! This document explains how to set up a
 - Docker, if you want to run the integration tests against a local MinIO server.
 
 ```bash
-git clone https://github.com/whiteCcinn/ccinnbucket.git
+git clone https://github.com/whiterabbit74/cloudtray.git
 cd cloudtray
 swift build
 swift test --skip IntegrationTests

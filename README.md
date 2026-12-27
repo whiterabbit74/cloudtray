@@ -5,13 +5,11 @@
 <h1 align="center">Cloudtray</h1>
 
 <p align="center">
-  <b>A fast, native macOS client for object storage: Amazon S3, S3-compatible services and Alibaba Cloud OSS.</b><br>
-  Browse buckets with millions of objects, move multi-GB files with resumable multipart transfers, and let AI tools explore your storage safely over MCP.
+  <b>All your storages as folders in one native macOS app: Amazon S3 and S3-compatible services, Alibaba Cloud OSS, Google Drive, Yandex.Disk and your own servers over SFTP.</b><br>
+  Drag files between them and Finder, see how much space is left, and show any of them as a disk in Finder.
 </p>
 
 <p align="center">
-  <a href="https://github.com/whiteCcinn/ccinnbucket/actions/workflows/ci.yml"><img src="https://github.com/whiteCcinn/ccinnbucket/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/whiteCcinn/ccinnbucket/releases/latest"><img src="https://img.shields.io/github/v/release/whiteCcinn/ccinnbucket?sort=semver" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-blue" alt="macOS 14+">
   <img src="https://img.shields.io/badge/S3%20%7C%20OSS-SigV4%20%C2%B7%20OSS4-0284c7" alt="S3 and OSS">
   <img src="https://img.shields.io/badge/MCP-server-8a2be2" alt="MCP server">
@@ -24,8 +22,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/browser-light.png" alt="Browsing a bucket with the inspector and image preview" width="900">
+  <img src="docs/screenshots/home-light.png" alt="The home screen: every storage is a folder" width="900">
 </p>
+
+> Cloudtray is a private fork of [CcinnBucket](https://github.com/whiteCcinn/ccinnbucket) by whiteCcinn (MIT). The object storage engine, previews and MCP server are the author's work.
 
 ## Why Cloudtray?
 
@@ -33,6 +33,11 @@ Object storage tools tend to be web consoles, command-line tools or cross-platfo
 
 ## Features
 
+- **Storages are folders** — the home screen shows every storage as a folder; open one and everything inside is folders and files too. The sidebar has the complete tree, so any place is one click away. View as icons, list or columns (⌘1 / ⌘2 / ⌘3).
+- **Drag and drop everywhere** — between folders, between storages, and to and from Finder. Inside one storage dragging moves, between storages it copies; hold ⌥ to copy. Nothing is replaced without asking.
+- **Cloud drives and servers** — Google Drive, Yandex.Disk and any server you can reach with SSH (SFTP). See [Connecting drives and servers](#connecting-drives-and-servers).
+- **Space at a glance** — used, free and total space on the home screen, in the sidebar and in the status bar. Object stores have no limit, so only the used space is shown there.
+- **Disks in Finder** *(optional, per storage)* — see [Disks in Finder](#disks-in-finder).
 - **Every common provider** — Amazon S3 (virtual-hosted or path-style, automatic bucket-region discovery, STS session tokens), S3-compatible services with custom endpoints, and the native Alibaba Cloud OSS API (public, internal and accelerate endpoints, custom domains, OSS V4 or V1 signatures).
 - **Huge buckets stay smooth** — prefix/folder navigation with breadcrumbs and back/forward, ListObjectsV2 paging with continuation tokens (automatic V1 fallback for older servers), a virtualised table that scrolls through 50,000+ objects, server-side prefix filter, sorting and multi-select.
 - **List or Finder-style columns** — switch with the toolbar or **View ▸ as List / as Columns** (⌘2 / ⌘3). Column view keeps every folder on the path on screen: select a folder to open it in the next column, use ← → ↑ ↓ to walk the tree, and every column pages through big folders on its own. Moving between columns reuses what is already listed, so there is no re-listing and no flicker.
@@ -56,11 +61,18 @@ Object storage tools tend to be web consoles, command-line tools or cross-platfo
 | Amazon S3 | S3 REST | AWS SigV4 (header and presigned) | ✅ AWS-documented SigV4 examples and botocore-generated vectors |
 | MinIO | S3 REST | AWS SigV4 | ✅ Live integration suite (MinIO RELEASE.2025-07-23) |
 | Cloudflare R2, Ceph RGW, Wasabi, Tencent COS (S3 API), other S3-compatible | S3 REST | AWS SigV4 | Presets; same code path as MinIO |
+| Google Drive | Drive API v3 | OAuth 2.0 with PKCE | Simulated service only |
+| Yandex.Disk | Disk REST API | OAuth 2.0 with PKCE | Simulated service only |
+| Your own server | SFTP through the system's `ssh` | Password or SSH key | ✅ Live against OpenSSH with a key |
 | Alibaba Cloud OSS | OSS REST | `OSS4-HMAC-SHA256` (V4), HMAC-SHA1 (V1) | ✅ Vectors from `alibabacloud-oss-v2` (cross-checked with `oss2`) and `oss2`; request-construction tests. Not exercised against a live OSS endpoint in CI. |
 
 Cloudtray runs on **macOS 14 Sonoma or later** (Apple silicon and Intel).
 
 ## Screenshots
+
+![Inside a storage: the full tree on the left, folders and files as icons](docs/screenshots/icons-light.png)
+
+The pictures below were made before the new home screen and sidebar; the features they show are the same.
 
 | Column view | A 172 MB gzip log, decompressed while it streams |
 |---|---|
@@ -78,15 +90,7 @@ Cloudtray runs on **macOS 14 Sonoma or later** (Apple silicon and Intel).
 
 ## Installation
 
-1. Download `Cloudtray-<version>.dmg` (or the `.zip`) from the [latest release](https://github.com/whiteCcinn/ccinnbucket/releases/latest).
-2. Open the disk image and drag **Cloudtray** into **Applications**.
-3. The app is ad-hoc signed but not notarized. The first time, right-click the app and choose **Open**, or run:
-
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Cloudtray.app
-   ```
-
-Each release lists SHA-256 checksums in `SHA256SUMS.txt`.
+There are no releases of this fork: [build it from source](#building-from-source). `scripts/build-app.sh` puts the app into `/Applications`.
 
 ### Updating
 
@@ -100,11 +104,36 @@ The project page, release notes and issue tracker are also in the **Help** menu 
 
 ## Quick start
 
-1. Click **New Account**, pick a provider (Amazon S3, MinIO, R2, Ceph, Wasabi, Tencent COS, other S3-compatible or Alibaba Cloud OSS), and enter the endpoint (if needed), region and access key. Or click **Import from CLI Config…**, or **Import Connections…** to bring everything over from another Mac.
+1. Click **Add Storage**, pick a service, and enter the endpoint (if needed), region and access key. Or click **Import from CLI Config…**, or **Import Connections…** to bring everything over from another Mac.
 2. Press **Test** to list your buckets, then **Save & Connect**.
-3. Pick a bucket in the sidebar. Double-click folders to open them, press **Space** to preview, drop files on the list to upload.
+3. Double-click folders to open them, press **Space** to preview, drag files in and out.
 
-Useful shortcuts: **⌘[ / ⌘]** back/forward · **⌘↑** enclosing folder · **⌘R** refresh · **⇧⌘N** new folder · **⇧⌘U** upload · **⌥⌘D** download · **⌘⌫** delete · **⌥⌘A** all files · **⌥⌘V** versions · **⌥⌘I** inspector · **⌥⌘T** transfers · **⇧⌘D** disconnect · **⌘N** new window · **⌥⌘N** new window with this connection · **⌘2 / ⌘3** list / columns · **⌘S** save an edited preview.
+Useful shortcuts: **⌘[ / ⌘]** back/forward · **⌘↑** enclosing folder · **⌘R** refresh · **⇧⌘N** new folder · **⇧⌘U** upload · **⌥⌘D** download · **⌘⌫** delete · **⌥⌘A** all files · **⌥⌘V** versions · **⌥⌘I** inspector · **⌥⌘T** transfers · **⇧⌘D** disconnect · **⌘N** new window · **⌥⌘N** new window with this connection · **⌘1 / ⌘2 / ⌘3** icons / list / columns · **⇧⌘H** all storages · **⌘S** save an edited preview.
+
+## Connecting drives and servers
+
+**Google Drive.** Google requires a client ID of your own:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials) create a project, enable the **Google Drive API** and create an OAuth client ID of type **Desktop app**.
+2. Publish the app on the **Audience** page. While it is in testing, the sign-in expires after 7 days.
+3. In Cloudtray choose **Add Storage ▸ Google Drive**, enter the client ID and client secret, and press **Sign In…**.
+
+Google documents are downloaded as Office files. “Shared with me” is not shown.
+
+**Yandex.Disk.** Create an application at [oauth.yandex.com](https://oauth.yandex.com/client/new) for web services with the redirect URI `http://127.0.0.1:52847/` and the Yandex.Disk REST API rights to read and write the whole disk. Enter its client ID in Cloudtray and press **Sign In…**.
+
+**SFTP.** Enter the address and user name, and choose a password or an SSH key. Settings in `~/.ssh/config` apply. The first time, Cloudtray shows the server's fingerprint and asks; when the key changes later, it refuses to connect. There is no trash on a server: deleting is final. Sign-in with one-time codes is not supported.
+
+## Disks in Finder
+
+Right-click a storage and choose **Show as Disk in Finder**. It appears in Finder's sidebar, and every program can open and save files on it. Ejecting it in Finder turns it off again.
+
+- The disk is there while Cloudtray runs, and comes back when it starts.
+- No system extension is needed: Cloudtray runs a WebDAV server that only this Mac can reach, with a new random password every time, and macOS connects to it.
+- Finder does not show the free space of these disks, because macOS 27 hangs when a WebDAV disk reports it. Look at it in Cloudtray.
+- Changes made elsewhere appear after about 10 seconds. Google documents show a size of 0 until they are opened.
+- `.DS_Store` and `._` files never reach the storage.
+- Object stores cannot rename: moving a big folder copies it first and takes time.
 
 ## MCP server / AI access
 
@@ -166,10 +195,10 @@ The JSON form works for Claude Desktop (`claude_desktop_config.json`) and most o
 Requirements: macOS 14+, Xcode 16 or later (Swift 6). No third-party packages.
 
 ```bash
-git clone https://github.com/whiteCcinn/ccinnbucket.git
+git clone https://github.com/whiterabbit74/cloudtray.git
 cd cloudtray
-swift build                          # debug build
-swift test --skip IntegrationTests   # unit tests
+xcrun swift build                          # debug build
+xcrun swift test --skip IntegrationTests   # unit tests
 scripts/build-app.sh --open          # build, install to /Applications and launch
 scripts/package-release.sh 1.0.0     # universal .app, .zip, .dmg and checksums in dist/
 ```
@@ -197,13 +226,14 @@ Codec tests decode fixtures made with the real `gzip` and `zstd` tools (`scripts
 
 ```
 Cloudtray (SwiftUI + AppKit app; `Cloudtray mcp` runs the MCP server headless)
- └─ CloudtrayKit   accounts & Keychain, credential import, connection export, navigation, streaming previews and text saving, transfer queue, MCP server and tools
-     ├─ StorageKit   URLSession transport, retries & clock skew, S3/OSS dialects, XML, listing, multipart & download engines
+ └─ CloudtrayKit   accounts & Keychain, credential import, connection export, provider descriptors, navigation, previews and text saving, transfer queue, disks for Finder, MCP server and tools
+     ├─ StorageKit   URLSession transport, retries & clock skew, S3/OSS dialects, Google Drive, Yandex.Disk, SFTP, XML, listing, multipart & download engines
      │   └─ StorageSigning   AWS SigV4, OSS V4/V1, presigning (pure, no I/O)
      └─ Decompression   streaming gzip (RFC 1952) and Zstandard (RFC 8878) decoders, encoders for saving edits (pure, no I/O)
 ```
 
-- **Provider dialects:** one client implements every operation; a dialect supplies what differs (signing, addressing, header prefixes, storage classes, copy limits, ACL format).
+- **Providers:** every service implements `ObjectStorage` and tells what it can do in `StorageCapabilities.features`; `ProviderDescriptor` says how it is presented and signed in to. The interface asks for features and never for service names, so a new service needs a client and a descriptor.
+- **S3 and OSS dialects:** one client implements every operation; a dialect supplies what differs (signing, addressing, header prefixes, storage classes, copy limits, ACL format).
 - **Bounded everything:** XML parsing rejects DTDs and limits size and depth; in-memory bodies are capped; uploads keep at most a fixed amount of part data in memory; downloads stream to disk with `pwrite`. Previews decode a bounded window (64 KiB in the inspector, 8 MiB at a time and at most 64 MiB in the preview window); gzip headers are capped at 128 KB, a stream that reads 64 MiB without producing output is stopped, and JSON indenting is limited in depth and growth.
 - **Resilience:** retries with exponential backoff and full jitter on throttling and 5xx, automatic clock-skew correction, bucket-region discovery with re-signing, and cancellation that reaches the network task.
 - **Concurrency safety:** Swift 6 strict concurrency, actors for shared state and small unfair locks only on hot paths.
@@ -212,30 +242,6 @@ Cloudtray (SwiftUI + AppKit app; `Cloudtray mcp` runs the MCP server headless)
 
 Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md), and report security issues privately as described in [SECURITY.md](SECURITY.md).
 
-## Contributors
-
-- [whiteCcinn](https://github.com/whiteCcinn)
-
-<a href="https://github.com/whiteCcinn/ccinnbucket/graphs/contributors"><img src="https://contrib.rocks/image?repo=whiteCcinn/ccinnbucket" alt="Contributors" /></a>
-
-## Star history
-
-[![Star History Chart](https://api.star-history.com/svg?repos=whiteCcinn/ccinnbucket&type=Date)](https://star-history.com/#whiteCcinn/ccinnbucket&Date)
-
-## The ccinn series
-
-Native macOS clients built with the same care:
-
-| App | What it is |
-|---|---|
-| [CcinnMongo](https://github.com/whiteCcinn/ccinnmongo) | Native MongoDB client for every server from 2.6 to 8.x (legacy OP_QUERY and modern OP_MSG). |
-| [CcinnStarRocks](https://github.com/whiteCcinn/ccinnstarrocks) | Native StarRocks client: partitions, tablets & skew, async/sync materialized views, running tasks, SQL with completion and charts. |
-| [CcinnRedis](https://github.com/whiteCcinn/ccinnredis) | Native Redis client for Redis 2.8 → 8.x and Valkey; standalone, Sentinel, Cluster and proxies. |
-| **Cloudtray** (this project) | Object storage browser for Amazon S3 / S3-compatible services and Alibaba Cloud OSS. |
-| [CcinnMysql](https://github.com/whiteCcinn/ccinnmysql) | Native MySQL, MariaDB and Percona client for 5.5 → 9.x: TLS and every auth plugin, InnoDB locks, top statements, replication, visual EXPLAIN and safe inline editing. |
-| [CcinnPsql](https://github.com/whiteCcinn/ccinnpsql) | Native PostgreSQL client for 9.6 → 18: blocking trees, index and bloat insights, replication and slots, visual EXPLAIN ANALYZE, PgBouncer and Pgpool awareness. |
-| [CcinnClickHouse](https://github.com/whiteCcinn/ccinnclickhouse) | Native ClickHouse client for 22.8 → 26.x: engine families, parts and compression, merges, mutations, replication, query-log analysis and cluster topology. |
-
 ## License
 
-[MIT](LICENSE) © 2026 whiteCcinn. Amazon S3 is a trademark of Amazon.com, Inc. or its affiliates; Alibaba Cloud and OSS are trademarks of Alibaba Group. MinIO, Cloudflare R2, Ceph, Wasabi and Tencent Cloud are trademarks of their respective owners. This project is not affiliated with or endorsed by any of them.
+[MIT](LICENSE) © 2026 whiteCcinn. Amazon S3 is a trademark of Amazon.com, Inc. or its affiliates; Alibaba Cloud and OSS are trademarks of Alibaba Group. MinIO, Cloudflare R2, Ceph, Wasabi and Tencent Cloud are trademarks of their respective owners, as are Google Drive and Yandex.Disk. This project is not affiliated with or endorsed by any of them.

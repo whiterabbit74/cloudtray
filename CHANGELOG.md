@@ -7,12 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Google Drive, Yandex.Disk and SFTP servers** next to S3 and OSS.
+- **Storages are folders.** The home screen shows every storage as a folder, the sidebar has the complete tree, and folders can be viewed as icons.
+- **Drag and drop** between folders, storages and Finder. Nothing is replaced without asking.
+- **Used, free and total space** on the home screen, in the sidebar and in the status bar.
+- **Disks in Finder.** Right-click a storage and choose Show as Disk in Finder.
 - Unfinished uploads and downloads survive quitting, crashes and power loss: they continue from the parts already transferred the next time you connect to the account. Paused and failed transfers come back paused. Copies, moves and deletions are not continued.
 - The Dock icon shows how many files are still to be transferred, or **!** when a transfer failed in the background.
 - Quitting or disconnecting during a transfer asks first. The Mac does not go to sleep by itself while files are transferred.
 
 ### Changed
 
+- The app is now called Cloudtray; it is a fork of CcinnBucket. Saved accounts of CcinnBucket are not taken over: export them there and import them here.
 - New app icon: two arrows, up and down.
 - Closing the last window, or one with running transfers, hides it: the app stays in the Dock, transfers continue, and a click on the Dock icon brings the window back.
 - Updates from the original project's releases are turned off in this build.

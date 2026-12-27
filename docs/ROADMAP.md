@@ -87,4 +87,4 @@
 - [x] Вид значками внутри папок
 - [x] SFTP
 - [x] Диски в Finder
-- [ ] README, CHANGELOG, CLAUDE.md
+- [x] README, CHANGELOG, CLAUDE.md

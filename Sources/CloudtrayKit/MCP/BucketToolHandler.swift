@@ -11,8 +11,8 @@ public actor BucketToolHandler: MCPToolHandler {
     public nonisolated let serverName = "cloudtray"
     public nonisolated let serverTitle = "Cloudtray"
     public nonisolated let instructions = """
-        Cloudtray gives access to object storage (Amazon S3, S3-compatible services such as MinIO or R2, and Alibaba Cloud OSS) \
-        through accounts the user explicitly enabled for AI access. Call list_connections first, then list_buckets and list_objects \
+        Cloudtray gives access to the user's storages (object stores such as Amazon S3, cloud drives and SFTP servers) through accounts \
+        the user explicitly enabled for AI access. The top folders of a drive or server are listed as buckets. Call list_connections first, then list_buckets and list_objects \
         (use prefix and delimiter "/" to walk folders, and continuation_token to page). read_object_text reads text/JSON objects in \
         byte ranges. Results are bounded (at most 1,000 entries per call, 256 KiB of text) and carry "truncated": true when shortened. \
         Access is read-only unless the user granted read-write for an account; put_text_object, delete_objects, copy_object and \

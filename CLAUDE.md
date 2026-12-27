@@ -7,3 +7,5 @@
 - Это форк CcinnBucket (автор whiteCcinn, MIT; remote `upstream`). Своя разработка идёт в ветке `main`, `origin` = закрытый `whiterabbit74/cloudtray`. Не пушить без просьбы. Обновления от автора выключены (`UpdateController.isEnabled`).
 - Для живых проверок: `--data-dir <временная папка> --account <имя> --secret-key <тестовый>`, чтобы не трогать настоящие аккаунты и Keychain.
 - Постановка, архитектура провайдеров и ход работ: `docs/ROADMAP.md`. Имён сервисов в интерфейсе быть не должно: только `StorageCapabilities.features` и `ProviderDescriptor`.
+- Новый провайдер: клиент `ObjectStorage` в `StorageKit/Providers` + `ProviderDescriptor`. Диск в Finder, перетаскивание и место заработают сами.
+- Диски (`CloudtrayKit/Disks`): **никогда не отвечать на запрос квоты WebDAV** — macOS 27 навсегда виснет внутри `mount(2)`. Проверять на настоящем монтировании, модульные тесты это не ловят. Живая проверка: хранилище SFTP с ключом и `isDisk: true` в `accounts.json` временной папки, запуск с `--data-dir`.
