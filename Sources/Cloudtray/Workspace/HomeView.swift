@@ -186,6 +186,7 @@ struct PlaceCrumbs: View {
             .padding(.vertical, 2)
         }
         .defaultScrollAnchor(.trailing)
+        .id(session.place) // The anchor counts only for a new view: without it a deeper folder's name stays cut off.
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -239,7 +240,7 @@ struct FilterField: View {
             Image(systemName: "line.3.horizontal.decrease.circle").foregroundStyle(.secondary)
             TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
-                .frame(width: 170)
+                .frame(width: 120)
             if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.plain)

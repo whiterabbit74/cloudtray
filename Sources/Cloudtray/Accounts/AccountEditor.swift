@@ -211,8 +211,7 @@ struct AccountEditorView: View {
             Text("Credentials")
         } footer: {
             Text("The secret key and session token are stored only in your macOS Keychain.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .formFooter()
         }
     }
 
@@ -241,14 +240,10 @@ struct AccountEditorView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(service.clientSetupHint)
-                Link("Create a client ID", destination: service.clientSetupURL)
+                Link("Create a client ID", destination: service.clientSetupURL).foregroundStyle(Theme.accent)
                 Text("The client secret and the sign-in are stored only in your macOS Keychain.")
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .formFooter()
         }
     }
 
@@ -279,9 +274,7 @@ struct AccountEditorView: View {
             Text("Server")
         } footer: {
             Text("Any server you can reach with SSH. Settings in ~/.ssh/config apply. The password is stored only in your macOS Keychain.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .formFooter()
         }
     }
 
@@ -326,9 +319,7 @@ struct AccountEditorView: View {
             Text("AI Access")
         } footer: {
             Text(aiFooter)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .formFooter()
         }
     }
 
@@ -422,6 +413,17 @@ struct AccountEditorView: View {
             saveError = describe(error)
             return nil
         }
+    }
+}
+
+private extension View {
+    /// Explanations under a form section start at the leading edge, however short they are.
+    func formFooter() -> some View {
+        font(.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

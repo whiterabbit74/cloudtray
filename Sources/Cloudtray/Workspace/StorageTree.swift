@@ -160,7 +160,8 @@ struct StorageTreeView: View {
         let rows = session.tree.rows(for: session.accounts)
         VStack(spacing: 0) {
             List(selection: Binding(get: { selection(in: rows) }, set: { if case let .place(place)? = $0 { session.go(to: place) } })) {
-                Label("All Storages", systemImage: "square.grid.2x2").tag(StorageTree.Row.Content.place(.home))
+                Label { Text("All Storages") } icon: { Image(systemName: "square.grid.2x2").foregroundStyle(Theme.accent) }
+                    .tag(StorageTree.Row.Content.place(.home))
                 Section("Storages") {
                     ForEach(rows) { row in
                         switch row.id {

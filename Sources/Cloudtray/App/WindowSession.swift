@@ -137,6 +137,7 @@ final class WindowSession {
 
     /// Connects the drives, so the home screen can tell how much space they have.
     func connectForUsage() {
+        guard !SnapshotTool.isRequested else { return } // Pictures show the remembered space.
         for account in accounts where account.kind.descriptor.reportsUsage && workspaces[account.id] == nil && connectErrors[account.id] == nil {
             Task { await connect(account) }
         }
