@@ -115,7 +115,7 @@ Useful shortcuts: **⌘[ / ⌘]** back/forward · **⌘↑** enclosing folder ·
 **Google Drive.** Google requires a client ID of your own:
 
 1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials) create a project, enable the **Google Drive API** and create an OAuth client ID of type **Desktop app**.
-2. Publish the app on the **Audience** page. While it is in testing, the sign-in expires after 7 days.
+2. On the **Audience** page add yourself as a test user. While the app is in testing, the sign-in expires after 7 days. To avoid that, publish the app there; Google requires the addresses of a home page and a privacy policy on the **Branding** page first.
 3. In Cloudtray choose **Add Storage ▸ Google Drive**, enter the client ID and client secret, and press **Sign In…**.
 
 Google documents are downloaded as Office files. “Shared with me” is not shown.
