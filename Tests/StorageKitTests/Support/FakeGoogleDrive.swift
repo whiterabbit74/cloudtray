@@ -85,6 +85,7 @@ final class FakeGoogleDrive: Sendable {
             let path = request.url.path
             if path.hasPrefix("/session/") { return try session(request, &state) }
             if path == "/drive/v3/drives" { return Self.json(["drives": [["id": "SHARED", "name": "Team"]]]) }
+            if path == "/drive/v3/about" { return Self.json(["storageQuota": ["limit": "1000", "usage": "250"]]) }
             if path == "/drive/v3/files", request.method == "GET" { return list(query, state) }
             if path == "/drive/v3/files" {
                 let item = Item(id: "new\(state.items.count)", name: body["name"] as? String ?? "", type: body["mimeType"] as? String ?? "application/octet-stream",

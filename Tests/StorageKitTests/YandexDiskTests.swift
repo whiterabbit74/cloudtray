@@ -80,6 +80,8 @@ private final class FakeYandexDisk: Sendable {
             let path = key("path")
             let conflict = Self.json(["error": "Conflict", "description": "conflict"], 409)
             switch (request.method, request.url.path.dropFirst("/v1/disk".count)) {
+            case ("GET", ""):
+                return Self.json(["total_space": 1000, "used_space": 1200])
             case ("GET", "/resources"):
                 guard path.isEmpty || state.items[path] != nil else { return Self.json(["error": "DiskNotFoundError"], 404) }
                 var json = Self.resource(path, path.isEmpty ? nil : state.items[path] ?? nil)
@@ -193,5 +195,15 @@ struct YandexDiskTests {
         try await storage.deleteObject(bucket: bucket, key: "b/", versionID: nil)
         #expect(disk.state.withLock { $0.trash } == ["b"])
         await #expect(throws: StorageError.self) { try await storage.deleteObject(bucket: bucket, key: "", versionID: nil) }
+    }
+
+    /// A disk whose plan ended holds more than it may; the free space must not turn negative.
+    @Test func reportsSpace() async throws {
+        let (storage, _) = FakeYandexDisk().storage()
+        let usage = try #require(try await storage.usage(of: bucket))
+        #expect(usage == StorageUsage(used: 1200, total: 1000) && usage.free == 0 && usage.fraction == 1)
+        let (drive, _) = FakeGoogleDrive().storage()
+        #expect(try await drive.usage(of: "My Drive") == StorageUsage(used: 250, total: 1000))
+        #expect(try await drive.usage(of: "Team") == nil)
     }
 }

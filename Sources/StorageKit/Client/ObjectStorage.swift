@@ -89,6 +89,8 @@ public protocol ObjectStorage: Sendable {
     func bucketNameProblems(_ name: String) -> [String]
     /// The bucket's region as far as it is known without a request.
     func knownRegion(of bucket: String) -> String?
+    /// Occupied and available space as the service reports it; nil when it has no such figure (object storage, shared drives).
+    func usage(of bucket: String) async throws -> StorageUsage?
 
     // Listing
     func listObjects(_ request: ListObjectsRequest) async throws -> ListPage
@@ -151,6 +153,7 @@ extension ObjectStorage {
     public func bucketLocation(_ bucket: String) async throws -> String? { nil }
     public func bucketNameProblems(_ name: String) -> [String] { [] }
     public func knownRegion(of bucket: String) -> String? { nil }
+    public func usage(of bucket: String) async throws -> StorageUsage? { nil }
     public func listObjectVersions(_ request: VersionListRequest) async throws -> VersionPage { throw StorageError.notSupported }
     public func listMultipartUploads(bucket: String, prefix: String, keyMarker: String?, uploadIDMarker: String?) async throws -> MultipartUploadsPage {
         throw StorageError.notSupported
@@ -191,6 +194,7 @@ public struct ReadOnlyStorage: ObjectStorage {
     public func headBucket(_ bucket: String) async throws { try await base.headBucket(bucket) }
     public func bucketNameProblems(_ name: String) -> [String] { base.bucketNameProblems(name) }
     public func knownRegion(of bucket: String) -> String? { base.knownRegion(of: bucket) }
+    public func usage(of bucket: String) async throws -> StorageUsage? { try await base.usage(of: bucket) }
 
     public func listObjects(_ request: ListObjectsRequest) async throws -> ListPage { try await base.listObjects(request) }
     public func listObjectVersions(_ request: VersionListRequest) async throws -> VersionPage { try await base.listObjectVersions(request) }

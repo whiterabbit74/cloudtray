@@ -80,6 +80,11 @@ public actor GoogleDriveStorage: ObjectStorage {
         return buckets
     }
 
+    public func usage(of bucket: String) async throws -> StorageUsage? {
+        guard bucket == Self.myDrive else { return nil } // shared drives have no space of their own to report
+        return try await api.usage()
+    }
+
     public func headBucket(_ bucket: String) async throws { _ = try await root(bucket) }
 
     private func root(_ bucket: String) async throws -> String {

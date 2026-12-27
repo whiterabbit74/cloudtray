@@ -73,6 +73,20 @@ struct GoogleDriveAPI: Sendable {
         try await http.json(File.self, DriveRequest(url: try fileURL(id, [QueryParameter("fields", Self.fileFields)])))
     }
 
+    /// The account's space, which Drive shares with Mail and Photos. Accounts without a limit have no total.
+    func usage() async throws -> StorageUsage? {
+        struct About: Decodable, Sendable {
+            struct Quota: Decodable, Sendable {
+                var limit: String?
+                var usage: String?
+            }
+            var storageQuota: Quota
+        }
+        let url = try DriveHTTP.url(Self.base + "/about", [QueryParameter("fields", "storageQuota(limit,usage)")])
+        let quota = try await http.json(About.self, DriveRequest(url: url)).storageQuota
+        return quota.usage.flatMap(Int64.init).map { StorageUsage(used: $0, total: quota.limit.flatMap(Int64.init)) }
+    }
+
     func drives() async throws -> [Drive] {
         var drives: [Drive] = []
         var page: String?

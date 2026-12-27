@@ -136,6 +136,15 @@ public actor YandexDiskStorage: ObjectStorage {
         return [BucketInfo(name: Self.disk)]
     }
 
+    public func usage(of bucket: String) async throws -> StorageUsage? {
+        struct Disk: Decodable, Sendable {
+            var total_space: Int64
+            var used_space: Int64
+        }
+        let disk = try await http.json(Disk.self, Self.request("GET", "", [QueryParameter("fields", "total_space,used_space")]))
+        return StorageUsage(used: disk.used_space, total: disk.total_space)
+    }
+
     public func headBucket(_ bucket: String) async throws {
         guard bucket == Self.disk else {
             throw StorageError(kind: .service, code: "NoSuchBucket", message: "There is no disk named “\(bucket)”.", statusCode: 404)
