@@ -246,7 +246,9 @@ struct AccountEditorView: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -441,7 +443,7 @@ private struct ProviderPicker: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
+                    .frame(height: 34)
                     .foregroundStyle(selection == kind ? Color.white : Color.primary)
                     .background(selection == kind ? AnyShapeStyle(Theme.accent.gradient) : AnyShapeStyle(.quaternary.opacity(0.5)),
                                 in: RoundedRectangle(cornerRadius: 8))

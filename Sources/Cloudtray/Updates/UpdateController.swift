@@ -10,10 +10,6 @@ import os
 final class UpdateController {
     static let shared = UpdateController()
 
-    /// Off: this build is developed separately, and the releases on GitHub are the original project's. Installing one
-    /// would replace this app. While off, nothing here contacts GitHub and no update controls are shown.
-    static let isEnabled = false
-
     enum Phase: Equatable {
         case idle
         case checking
@@ -69,7 +65,6 @@ final class UpdateController {
     /// Checks GitHub now. A manual check always ends visibly; an automatic one only surfaces a new,
     /// not-skipped version.
     func checkForUpdates(automatic: Bool) {
-        guard Self.isEnabled else { return }
         if !automatic { windowRequest &+= 1 }
         switch phase {
         case .checking:
@@ -143,7 +138,7 @@ final class UpdateController {
     /// Starts 8 s after launch and then looks every 30 minutes, so an app left open for weeks still checks
     /// daily (review F4). Never in snapshot or test launches.
     func scheduleAutomaticCheck() {
-        guard Self.isEnabled, !scheduledAutomaticCheck, !Self.automaticChecksDisabledForThisLaunch else { return }
+        guard !scheduledAutomaticCheck, !Self.automaticChecksDisabledForThisLaunch else { return }
         scheduledAutomaticCheck = true
         let controller = self // The controller lives for the whole process.
         Task {
@@ -192,7 +187,6 @@ final class UpdateController {
     // MARK: Actions
 
     func download(_ release: ReleaseInfo) {
-        guard Self.isEnabled else { return }
         switch phase {
         case .available, .failed, .downloaded: break
         default: return // Never two downloads at once (review F5).
@@ -296,7 +290,7 @@ enum AboutPanel {
         var link = body
         link[.link] = AppInfo.links.repository
         credits.append(NSAttributedString(string: "github.com/\(AppInfo.repository.owner)/\(AppInfo.repository.name)", attributes: link))
-        credits.append(NSAttributedString(string: "\nMIT License · © 2026 whiteCcinn · Based on CcinnBucket", attributes: body))
+        credits.append(NSAttributedString(string: "\nMIT License · © 2026 rabbitmade · Based on CcinnBucket by whiteCcinn", attributes: body))
         NSApp.orderFrontStandardAboutPanel(options: [
             .credits: credits,
             .applicationVersion: AppInfo.version,

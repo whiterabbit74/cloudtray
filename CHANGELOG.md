@@ -21,7 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The app is now called Cloudtray; it is a fork of CcinnBucket. Saved accounts of CcinnBucket are not taken over: export them there and import them here.
 - New app icon: two arrows, up and down.
 - Closing the last window, or one with running transfers, hides it: the app stays in the Dock, transfers continue, and a click on the Dock icon brings the window back.
-- Updates from the original project's releases are turned off in this build.
+- **Check for Updates** and the daily check look at Cloudtray's own releases on GitHub. The daily check can be turned off in Settings.
 
 ### Fixed
 

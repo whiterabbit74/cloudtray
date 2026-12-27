@@ -4,9 +4,9 @@ import Foundation
 public enum AppInfo {
     public static let productName = "Cloudtray"
     /// One line for the About window.
-    public static let tagline = "A fast, native object storage browser for macOS."
+    public static let tagline = "Your cloud storages and servers as folders on your Mac."
     /// Used when there is no app bundle (`swift run`); keep in step with `scripts/build-app.sh`.
-    public static let fallbackVersion = "1.4.0"
+    public static let fallbackVersion = "1.5.0"
     public static let repository = GitHubRepository(owner: "whiterabbit74", name: "cloudtray")
 
     public static var version: String {

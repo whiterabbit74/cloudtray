@@ -29,12 +29,12 @@ extension ProviderDescriptor {
         defaultAddressing: .virtualHosted,
         suggestedRegions: ["us-east-1", "us-east-2", "us-west-1", "eu-central-1", "eu-west-1", "ap-northeast-1", "ap-southeast-1"]))
 
-    static let tencentCOS = objectStore("Tencent COS (S3 API)", symbolName: "cloud.fill", AccessKeyPreset(
+    static let tencentCOS = objectStore("Tencent COS", symbolName: "cloud.fill", AccessKeyPreset(
         endpointPlaceholder: "https://cos.ap-guangzhou.myqcloud.com", defaultEndpoint: "https://cos.ap-guangzhou.myqcloud.com",
         defaultRegion: "ap-guangzhou", defaultAddressing: .virtualHosted,
         suggestedRegions: ["ap-guangzhou", "ap-shanghai", "ap-beijing", "ap-chengdu", "ap-hongkong", "ap-singapore", "na-siliconvalley"]))
 
-    static let otherS3 = objectStore("Other S3-compatible", symbolName: "cube.transparent",
+    static let otherS3 = objectStore("Other S3", symbolName: "cube.transparent",
                                      AccessKeyPreset(endpointPlaceholder: "https://s3.example.com"))
 
     static let alibabaOSS = objectStore("Alibaba Cloud OSS", symbolName: "globe.asia.australia", AccessKeyPreset(

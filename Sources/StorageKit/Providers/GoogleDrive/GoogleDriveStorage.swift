@@ -16,8 +16,9 @@ public actor GoogleDriveStorage: ObjectStorage {
         authorizationParameters: ["access_type": "offline", "prompt": "consent"],
         needsClientSecret: true,
         clientSetupURL: URL(string: "https://console.cloud.google.com/apis/credentials")!,
-        clientSetupHint: "Create a project, enable the Google Drive API, then create an OAuth client ID of type “Desktop app”. Publish the app on the "
-            + "Audience page: while it is in testing, the sign-in expires after 7 days.")
+        clientSetupHint: "Create a project, enable the Google Drive API, then create an OAuth client ID of type “Desktop app”. While the app "
+            + "is in testing, add yourself as a test user on the Audience page; the sign-in then expires after 7 days. Publishing the app "
+            + "there removes that limit and asks for the addresses of a home page and a privacy policy.")
 
     static let myDrive = "My Drive"
     static let folderLifetime: TimeInterval = 60

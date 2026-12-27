@@ -9,12 +9,10 @@ struct UpdateCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About \(AppInfo.productName)") { AboutPanel.show() }
-            if UpdateController.isEnabled {
-                Button("Check for Updates…") {
-                    UpdateController.shared.reset()
-                    UpdateController.shared.checkForUpdates(automatic: false)
-                    openWindow(id: SoftwareUpdateView.windowID)
-                }
+            Button("Check for Updates…") {
+                UpdateController.shared.reset()
+                UpdateController.shared.checkForUpdates(automatic: false)
+                openWindow(id: SoftwareUpdateView.windowID)
             }
         }
         CommandGroup(replacing: .help) {
@@ -50,18 +48,16 @@ struct UpdateSettingsSections: View {
     private let updates = UpdateController.shared
 
     var body: some View {
-        if UpdateController.isEnabled {
-            Section("Updates") {
-                Toggle("Check for updates automatically", isOn: $automaticallyCheck)
-                LabeledContent("Last checked") {
-                    HStack(spacing: 10) {
-                        Text(updates.lastCheck?.formatted(date: .abbreviated, time: .shortened) ?? "Never")
-                            .foregroundStyle(.secondary)
-                        Button("Check Now") {
-                            updates.reset()
-                            updates.checkForUpdates(automatic: false)
-                            openWindow(id: SoftwareUpdateView.windowID)
-                        }
+        Section("Updates") {
+            Toggle("Check for updates automatically", isOn: $automaticallyCheck)
+            LabeledContent("Last checked") {
+                HStack(spacing: 10) {
+                    Text(updates.lastCheck?.formatted(date: .abbreviated, time: .shortened) ?? "Never")
+                        .foregroundStyle(.secondary)
+                    Button("Check Now") {
+                        updates.reset()
+                        updates.checkForUpdates(automatic: false)
+                        openWindow(id: SoftwareUpdateView.windowID)
                     }
                 }
             }

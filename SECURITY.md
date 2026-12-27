@@ -6,13 +6,13 @@ Security fixes are released for the latest minor version of Cloudtray.
 
 | Version | Supported |
 |---|---|
-| 1.0.x | ✅ |
+| 1.5.x | ✅ |
 
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for security problems.
 
-Report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/whiteCcinn/ccinnbucket/security/advisories/new). Include:
+Report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/whiterabbit74/cloudtray/security/advisories/new). Include:
 
 - a description of the issue and its impact,
 - steps to reproduce (storage service, region and endpoint type, sample keys if relevant),

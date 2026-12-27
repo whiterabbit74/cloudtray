@@ -112,7 +112,7 @@ extension NSColor {
                 blue: CGFloat(value & 0xFF) / 255, alpha: 1)
     }
 
-    /// "Lagoon sky": distinct from CcinnMongo's green and CcinnStarRocks' indigo.
+    /// "Lagoon sky".
     static let appAccent = adaptive(light: .hex(0x0284C7), dark: .hex(0x38BDF8))
     static let folderTint = adaptive(light: .hex(0x0EA5E9), dark: .hex(0x7DD3FC))
 }

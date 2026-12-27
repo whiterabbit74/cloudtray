@@ -4,7 +4,7 @@
 - Если установленное приложение запущено, скрипт его не закрывает (может идти передача файлов), а останавливается с ошибкой. Попросить пользователя выйти и собрать снова.
 - Подпись только стабильным сертификатом Apple Development из скрипта, никогда ad-hoc.
 - Сборка и тесты: `xcrun swift`, а не `swift` из PATH.
-- Это форк CcinnBucket (автор whiteCcinn, MIT; remote `upstream`). Своя разработка идёт в ветке `main`, `origin` = закрытый `whiterabbit74/cloudtray`. Не пушить без просьбы. Обновления от автора выключены (`UpdateController.isEnabled`).
+- Это форк CcinnBucket (автор whiteCcinn, MIT; remote `upstream`). Своя разработка идёт в ветке `main`, `origin` = `whiterabbit74/cloudtray`. Не пушить без просьбы. Приложение проверяет обновления в своих релизах на GitHub (`AppInfo.repository`).
 - Для живых проверок: `--data-dir <временная папка> --account <имя> --secret-key <тестовый>`, чтобы не трогать настоящие аккаунты и Keychain.
 - Постановка, архитектура провайдеров и ход работ: `docs/ROADMAP.md`. Имён сервисов в интерфейсе быть не должно: только `StorageCapabilities.features` и `ProviderDescriptor`.
 - Новый провайдер: клиент `ObjectStorage` в `StorageKit/Providers` + `ProviderDescriptor`. Диск в Finder, перетаскивание и место заработают сами.

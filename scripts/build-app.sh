@@ -12,7 +12,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Cloudtray"
 BUNDLE_ID="com.rabbitmade.cloudtray"
-VERSION="${CLOUDTRAY_VERSION:-1.4.0}"
+VERSION="${CLOUDTRAY_VERSION:-1.5.0}"
 DIST="$ROOT/dist"
 APP="$DIST/$APP_NAME.app"
 ICON="$ROOT/Resources/AppIcon.icns"
@@ -64,7 +64,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticTermination</key><false/>
   <key>UTExportedTypeDeclarations</key>
@@ -73,7 +73,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>UTTypeDescription</key><string>Cloudtray items</string>
     <key>UTTypeConformsTo</key><array><string>public.data</string></array>
   </dict></array>
-  <key>NSHumanReadableCopyright</key><string>Cloudtray — a native object storage client</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 rabbitmade. Based on CcinnBucket by whiteCcinn. MIT License.</string>
 </dict>
 </plist>
 PLIST
