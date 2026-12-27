@@ -18,7 +18,7 @@ public struct SavedTransferJob: Codable, Sendable, Equatable {
             case let .upload(file, bucket, key, options): work = .upload(file: file, bucket: bucket, key: key, options: options)
             case let .download(bucket, key, versionID, destination):
                 work = .download(bucket: bucket, key: key, versionID: versionID, destination: destination)
-            case .copy, .delete: return nil
+            case .copy, .relay, .delete: return nil
             }
             size = item.size
             self.checkpoint = checkpoint

@@ -48,13 +48,6 @@ final class BrowserModel {
         var permanent: Bool
     }
 
-    struct UploadConflict: Identifiable {
-        let id = UUID()
-        var entries: [UploadEntry]
-        var destination: String
-        var check: UploadConflictCheck
-    }
-
     /// A request for the table of the column `prefix` to take keyboard focus (a new nonce each time).
     struct ColumnFocus: Equatable {
         var prefix: String
@@ -97,9 +90,6 @@ final class BrowserModel {
     private(set) var inspector: InspectorModel?
     var sheet: Sheet?
     var pendingDelete: DeleteRequest?
-    var pendingUploadConflict: UploadConflict?
-    /// Progress text while counting objects for an operation (cancellable).
-    private(set) var busyMessage: String?
     /// List or columns, as chosen by the user (`effectiveViewStyle` is what is shown).
     private(set) var viewStyle: BrowserViewStyle
     /// The folders above the current one, in column view.
@@ -111,15 +101,11 @@ final class BrowserModel {
     private var loadTask: Task<Void, Never>?
     private var sortTask: Task<Void, Never>?
     private var filterTask: Task<Void, Never>?
-    private var busyTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     private var generation = 0
     /// Rows received but not yet merged into `rows` (presentation is throttled while loading everything).
     private var pendingRows: [ListingRow] = []
     private var lastPresented = Date.distantPast
-
-    /// Folder operations refuse to enumerate more keys than this (memory and safety bound).
-    static let enumerationLimit = 1_000_000
 
     init(bucket: String, prefix: String, workspace: WorkspaceModel) {
         self.bucket = bucket
@@ -308,7 +294,6 @@ final class BrowserModel {
         loadTask?.cancel()
         sortTask?.cancel()
         filterTask?.cancel()
-        busyTask?.cancel()
         refreshTask?.cancel()
         inspector?.cancel()
         columns.removeAll()
@@ -651,104 +636,18 @@ final class BrowserModel {
 
     /// Runs `body` with a cancellable "busy" message (counting objects etc.).
     private func runBusy(_ message: String, _ body: @escaping @MainActor () async throws -> Void) {
-        busyTask?.cancel()
-        busyMessage = message
-        busyTask = Task { [weak self] in
-            do {
-                try await body()
-            } catch {
-                let wrapped = StorageError.wrap(error)
-                if !wrapped.isCancellation { self?.toast(wrapped.description, isError: true) }
-            }
-            self?.busyMessage = nil
-        }
-    }
-
-    func cancelBusy() {
-        busyTask?.cancel()
-        busyMessage = nil
-    }
-
-    private func updateBusy(_ message: String) { busyMessage = message }
-
-    /// Visits every object under `prefix` page by page on the main actor (each page is ≤ 1,000 entries).
-    private func forEachPage(prefix: String, _ body: ([ObjectEntry]) throws -> Bool) async throws {
-        var token: ListToken?
-        repeat {
-            try Task.checkCancellation()
-            let page = try await storage.listObjects(ListObjectsRequest(bucket: bucket, prefix: prefix, delimiter: nil, token: token))
-            if !page.objects.isEmpty, try !body(page.objects) { return }
-            let next = page.isTruncated ? page.nextToken : nil
-            guard next == nil || next != token else { throw StorageError.invalidResponse("The server returned the same listing page twice.") }
-            token = next
-        } while token != nil
+        workspace?.window?.runBusy(message, body)
     }
 
     /// Expands rows into objects (folders enumerate every key under their prefix).
     private func expand(_ rows: [ListingRow]) async throws -> [ObjectEntry] {
-        var objects: [ObjectEntry] = []
-        for row in rows {
-            switch row.kind {
-            case .object:
-                objects.append(ObjectEntry(key: row.key, size: row.size, lastModified: row.lastModified, eTag: row.eTag, storageClass: row.storageClass))
-            case .version:
-                if let version = row.version, !version.isDeleteMarker {
-                    objects.append(ObjectEntry(key: version.key, size: version.size, lastModified: version.lastModified, eTag: version.eTag))
-                }
-            case .folder:
-                try await forEachPage(prefix: row.key) { page in
-                    objects.append(contentsOf: page)
-                    guard objects.count <= Self.enumerationLimit else {
-                        throw StorageError.invalidRequest("More than \(Self.enumerationLimit.formatted()) objects are involved; work on a smaller folder.")
-                    }
-                    updateBusy("Counting… \(objects.count.formatted()) objects")
-                    return true
-                }
-            }
-        }
-        return objects
+        try await workspace?.expand(rows, in: bucket) ?? []
     }
 
     // MARK: Upload
 
     func upload(_ urls: [URL], into folder: String? = nil) {
-        guard !urls.isEmpty, !refuseIfReadOnly() else { return }
-        let destination = folder ?? prefix
-        runBusy("Preparing upload…") { [weak self] in
-            guard let self else { return }
-            let entries = try await Task.detached(priority: .userInitiated) { try UploadPlanner.plan(urls, destinationPrefix: destination) }.value
-            guard !entries.isEmpty else {
-                self.toast("Nothing to upload (hidden files and links are skipped).")
-                return
-            }
-            let check = try await UploadConflictCheck.run(keys: entries.map(\.key), under: destination, bucket: self.bucket, storage: self.storage)
-            if check.isClear {
-                await self.enqueueUpload(entries, destination: destination)
-            } else {
-                self.pendingUploadConflict = UploadConflict(entries: entries, destination: destination, check: check)
-            }
-        }
-    }
-
-    func resolveUploadConflict(replace: Bool) {
-        guard let conflict = pendingUploadConflict else { return }
-        pendingUploadConflict = nil
-        let entries = replace ? conflict.entries : conflict.entries.filter {
-            !conflict.check.existing.contains($0.key) && !conflict.check.unverified.contains($0.key)
-        }
-        guard !entries.isEmpty else { return }
-        Task { await enqueueUpload(entries, destination: conflict.destination) }
-    }
-
-    private func enqueueUpload(_ entries: [UploadEntry], destination: String) async {
-        guard let workspace else { return }
-        let items = entries.map { entry in
-            TransferItem(kind: .upload(file: entry.file, bucket: bucket, key: entry.key,
-                                       options: ObjectWriteOptions(contentType: ContentTypes.guess(forKey: entry.key))), size: entry.size)
-        }
-        let title = entries.count == 1 ? ObjectPath.lastComponent(of: entries[0].key) : "\(entries.count.formatted()) files"
-        await workspace.transfers.enqueue(title: title, subtitle: "to \(bucket)/\(destination)", direction: .upload, items: items)
-        workspace.window?.showTransfers = true
+        workspace?.upload(urls, bucket: bucket, prefix: folder ?? prefix)
     }
 
     // MARK: Download
@@ -886,51 +785,9 @@ final class BrowserModel {
         return nil
     }
 
-    /// Copies or moves rows to `bucket`/`prefix` by server-side copy (folders keep their name).
+    /// Copies or moves rows inside the storage (folders keep their name).
     func transfer(_ rows: [ListingRow], toBucket destinationBucket: String, prefix destinationPrefix: String, move: Bool, renameTo: String? = nil) {
-        guard !rows.isEmpty, !refuseIfReadOnly() else { return }
-        if move, rows.contains(where: { $0.kind == .version }) {
-            toast("Versions can be copied or restored, not moved.", isError: true)
-            return
-        }
-        if rows.contains(where: { $0.kind == .version }), rows.contains(where: { $0.kind != .version }) {
-            toast("Select either versions or current objects, not both.", isError: true)
-            return
-        }
-        for row in rows where row.isFolder && destinationBucket == bucket && destinationPrefix.hasPrefix(row.key) {
-            toast("Cannot \(move ? "move" : "copy") “\(row.name)” into itself.", isError: true)
-            return
-        }
-        runBusy("Preparing…") { [weak self] in
-            guard let self, let workspace = self.workspace else { return }
-            var items: [TransferItem] = []
-            let movesWholeFolders = move && self.storage.capabilities.supports(.nativeFolders)
-            for row in rows {
-                let newBase = destinationPrefix + (renameTo ?? row.name) + (row.isFolder ? "/" : "")
-                if movesWholeFolders {
-                    if destinationBucket == self.bucket, newBase == row.key { continue }
-                    items.append(TransferItem(kind: .copy(CopyObjectRequest(sourceBucket: self.bucket, sourceKey: row.key, destinationBucket: destinationBucket,
-                                                                            destinationKey: newBase), size: row.size, deleteSource: true), size: row.size))
-                    continue
-                }
-                for object in try await self.expand([row]) {
-                    let destinationKey = row.isFolder ? KeyRewrite.moved(key: object.key, from: row.key, to: newBase) : newBase
-                    if destinationBucket == self.bucket && destinationKey == object.key { continue }
-                    let request = CopyObjectRequest(sourceBucket: self.bucket, sourceKey: object.key,
-                                                    sourceVersionID: row.kind == .version ? row.version?.versionID : nil,
-                                                    destinationBucket: destinationBucket, destinationKey: destinationKey)
-                    items.append(TransferItem(kind: .copy(request, size: object.size, deleteSource: move), size: object.size))
-                }
-            }
-            guard !items.isEmpty else {
-                self.toast("Nothing to \(move ? "move" : "copy").")
-                return
-            }
-            let verb = renameTo != nil ? "Renaming" : (move ? "Moving" : "Copying")
-            let title = rows.count == 1 ? "\(verb) \(rows[0].name)" : "\(verb) \(items.count.formatted()) objects"
-            await workspace.transfers.enqueue(title: title, subtitle: "to \(destinationBucket)/\(destinationPrefix)",
-                                              direction: move ? .move : .copy, items: items)
-        }
+        workspace?.transfer(rows, from: bucket, to: destinationBucket, prefix: destinationPrefix, move: move, renameTo: renameTo)
     }
 
     // MARK: Versions

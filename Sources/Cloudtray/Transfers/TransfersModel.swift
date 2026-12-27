@@ -14,6 +14,7 @@ final class TransfersModel {
 
     private var pollTask: Task<Void, Never>?
     private var reportedFinished = Set<UUID>()
+    private var finishHandlers: [UUID: (TransferJob) -> Void] = [:]
 
     /// Where unfinished transfers are saved (`nil` for connections that are not saved accounts).
     private let store: TransferStore?
@@ -38,8 +39,10 @@ final class TransfersModel {
     var hasJobs: Bool { !snapshot.jobs.isEmpty }
 
     @discardableResult
-    func enqueue(title: String, subtitle: String, direction: TransferDirection, items: [TransferItem]) async -> UUID {
+    func enqueue(title: String, subtitle: String, direction: TransferDirection, items: [TransferItem],
+                 onFinish: ((TransferJob) -> Void)? = nil) async -> UUID {
         let id = await queue.enqueue(title: title, subtitle: subtitle, direction: direction, items: items)
+        finishHandlers[id] = onFinish
         startPolling()
         return id
     }
@@ -78,6 +81,7 @@ final class TransfersModel {
         for job in next.jobs where job.status.isFinished && !reportedFinished.contains(job.id) {
             reportedFinished.insert(job.id)
             if case .failed = job.status { LiveTransfers.shared.jobFailed() }
+            finishHandlers.removeValue(forKey: job.id)?(job)
             onJobFinished?(job)
         }
     }

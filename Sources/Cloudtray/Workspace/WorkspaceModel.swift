@@ -14,6 +14,8 @@ final class WorkspaceModel {
     let credentials: SigningCredentials
     let storage: any ObjectStorage
     let transfers: TransfersModel
+    /// Files dragged out of the app.
+    let promises = PromisedFiles()
 
     private(set) var buckets: [BucketInfo]
     private(set) var isLoadingBuckets = false
@@ -32,6 +34,7 @@ final class WorkspaceModel {
         self.buckets = buckets.sorted { $0.name < $1.name }
         transfers = TransfersModel(storage: storage, partSize: account.partSizeBytes, store: transferStore)
         transfers.onJobFinished = { [weak self] job in self?.transferFinished(job) }
+        promises.workspace = self
         Task { await restoreTransfers() }
     }
 

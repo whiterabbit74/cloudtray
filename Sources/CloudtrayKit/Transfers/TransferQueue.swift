@@ -9,6 +9,8 @@ public struct TransferItem: Sendable, Hashable, Identifiable {
         case download(bucket: String, key: String, versionID: String?, destination: URL)
         /// Server-side copy; `deleteSource` turns it into a move/rename.
         case copy(CopyObjectRequest, size: Int64?, deleteSource: Bool)
+        /// Copy of a file (or empty folder) from another storage, by way of this Mac.
+        case relay(from: StorageSource, sourceBucket: String, source: ObjectReference, bucket: String, key: String)
         /// Batch delete (≤ 1,000 objects).
         case delete(bucket: String, objects: [ObjectReference])
     }
@@ -29,6 +31,7 @@ public struct TransferItem: Sendable, Hashable, Identifiable {
         case let .upload(_, _, key, _): ObjectPath.lastComponent(of: key)
         case let .download(_, key, _, _): ObjectPath.lastComponent(of: key)
         case let .copy(request, _, _): ObjectPath.lastComponent(of: request.sourceKey)
+        case let .relay(_, _, _, _, key): ObjectPath.lastComponent(of: key)
         case let .delete(_, objects): objects.count == 1 ? ObjectPath.lastComponent(of: objects[0].key) : "\(objects.count.formatted()) objects"
         }
     }
@@ -319,6 +322,12 @@ public actor TransferQueue {
             if jobs[id]?.stopReason != .cancelled { pause(id) }
         }
         for task in jobs.values.compactMap(\.task) { await task.value }
+        // Copies between storages are not saved, so nothing would continue with their temporary files.
+        for state in jobs.values where !state.job.status.isFinished {
+            for item in state.items where !state.done.contains(item.id) {
+                if case .relay = item.kind { await executor.discard(item, checkpoint: state.box.state.withLock { $0.checkpoints[item.id] }) }
+            }
+        }
     }
 
     // MARK: Observation

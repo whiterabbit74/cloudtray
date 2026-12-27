@@ -23,6 +23,7 @@ struct WindowView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .overlay(alignment: .bottom) { BusyView(session: session).padding(.bottom, session.showTransfers ? 270 : 16) }
             .overlay(alignment: .bottom) { ToastView(toast: session.toast).padding(.bottom, session.showTransfers ? 270 : 0) }
             .inspector(isPresented: Binding(get: { session.showInspector && session.browser != nil }, set: { session.showInspector = $0 })) {
                 InspectorView(browser: session.browser)
@@ -40,6 +41,7 @@ struct WindowView: View {
                 BucketSettingsView(workspace: workspace, bucket: bucket, initialTab: SettingsDeepLink.take() ?? .versioning)
             }
         }
+        .confirmsConflicts(in: session)
         .confirmationDialog("Remove “\(pendingRemoval?.displayName ?? "")”?",
                             isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }), titleVisibility: .visible) {
             Button("Remove", role: .destructive) { if let account = pendingRemoval { remove(account) } }

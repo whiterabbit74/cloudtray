@@ -66,6 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // AppKit fulfils promised files that are still on the pasteboard while quitting, and waits for a receiver forever.
+        let pasteboard = NSPasteboard(name: .drag)
+        if pasteboard.availableType(from: [DropContent.pasteboardTypes[0]]) != nil { pasteboard.clearContents() }
         guard !LiveTransfers.shared.isEmpty else { return .terminateNow }
         // Logging out, restarting and shutting down are not held up by a question: transfers continue later anyway.
         let isSystemQuit = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
@@ -516,9 +519,9 @@ struct AppCommands: Commands {
     /// moved to the enclosing folder, ⌘⌫ asked to delete the selected object).
     private var isModalOpen: Bool {
         guard let session else { return false }
-        if session.connectionTransfer != nil || session.sheet != nil { return true }
+        if session.connectionTransfer != nil || session.sheet != nil || session.conflict != nil { return true }
         guard let browser = session.browser else { return false }
-        return browser.sheet != nil || browser.pendingDelete != nil || browser.pendingUploadConflict != nil
+        return browser.sheet != nil || browser.pendingDelete != nil
     }
 
     /// The window, unless a sheet is open in it.

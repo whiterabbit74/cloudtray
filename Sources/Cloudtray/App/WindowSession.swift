@@ -67,6 +67,11 @@ final class WindowSession {
     var connectionTransfer: ConnectionTransferRequest?
     var showInspector = true
     var showTransfers = false
+    /// Files that would be replaced: the user decides.
+    var conflict: KeyConflict?
+    /// Progress text while an operation is being prepared (cancellable).
+    private(set) var busyMessage: String?
+    private var busyTask: Task<Void, Never>?
     private(set) var toast: Toast?
     let tree = StorageTree()
 
@@ -147,6 +152,7 @@ final class WindowSession {
     /// Ends the connection to one storage. Also stops a connect in progress.
     func disconnect(_ id: UUID) {
         connecting.removeValue(forKey: id)?.cancel()
+        if workspaces[id] != nil { cancelBusy() }
         workspaces.removeValue(forKey: id)?.shutdown()
         connectErrors[id] = nil
         tree.forget(id)
@@ -155,6 +161,7 @@ final class WindowSession {
 
     /// The window was closed.
     func disconnectAll() {
+        cancelBusy()
         for id in Set(workspaces.keys).union(connecting.keys) { disconnect(id) }
     }
 
@@ -241,6 +248,31 @@ final class WindowSession {
         guard let account = account(id: id), let credentials = workspaces[id]?.credentials ?? storedCredentials(for: account) else { return nil }
         return handoff.request(for: id, payload: WindowConnection(account: account, credentials: credentials))
     }
+
+    // MARK: Preparing operations
+
+    /// Runs `body` with a cancellable "busy" message (counting objects etc.).
+    func runBusy(_ message: String, _ body: @escaping @MainActor () async throws -> Void) {
+        busyTask?.cancel()
+        busyMessage = message
+        busyTask = Task {
+            do {
+                try await body()
+            } catch {
+                let wrapped = StorageError.wrap(error)
+                if !wrapped.isCancellation { showToast(wrapped.description, isError: true) }
+            }
+            // A cancelled operation must not hide the message of the one that replaced it.
+            if !Task.isCancelled { busyMessage = nil }
+        }
+    }
+
+    func cancelBusy() {
+        busyTask?.cancel()
+        busyMessage = nil
+    }
+
+    func updateBusy(_ message: String) { if busyMessage != nil, !Task.isCancelled { busyMessage = message } }
 
     // MARK: Notifications
 

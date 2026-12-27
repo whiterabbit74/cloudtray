@@ -80,7 +80,7 @@ public enum LocalPathMapper {
     static let maximumComponentBytes = 255 - 25
 
     /// Neutralises `.`/`..`, NUL and `:` and keeps components short enough for the in-flight suffixes.
-    static func sanitize(_ component: String) -> String {
+    public static func sanitize(_ component: String) -> String {
         var name = component.replacingOccurrences(of: "\u{0}", with: "_").replacingOccurrences(of: ":", with: "_")
         if name == "." || name == ".." { name = "_" + name }
         // File systems limit names to 255 bytes; measure the decomposed form, which is the longest.

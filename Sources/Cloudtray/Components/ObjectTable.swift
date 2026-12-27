@@ -9,7 +9,12 @@ struct ObjectTableActions {
     var selectionChanged: (Set<String>) -> Void = { _ in }
     var nearEnd: () -> Void = {}
     var sort: (ListingSortColumn, Bool) -> Void = { _, _ in }
-    var dropFiles: ([URL], String?) -> Void = { _, _ in }
+    /// What a drop on a folder row (`nil`: on the list itself) does; an empty operation refuses it.
+    var dropOperation: (DropContent, String?, _ copies: Bool) -> NSDragOperation = { _, _, _ in [] }
+    var drop: (DropContent, String?, _ copies: Bool) -> Void = { _, _, _ in }
+    /// What a dragged row puts on the pasteboard.
+    var dragWriter: (ListingRow) -> (any NSPasteboardWriting)? = { _ in nil }
+    var dragBegan: ([ListingRow]) -> Void = { _ in }
     var delete: ([ListingRow]) -> Void = { _ in }
     var quickLook: (ListingRow) -> Void = { _ in }
     var menu: ([ListingRow]) -> NSMenu? = { _ in nil }
@@ -38,7 +43,6 @@ struct ObjectTable: NSViewRepresentable {
     let showsVersions: Bool
     let sortColumn: ListingSortColumn
     let sortAscending: Bool
-    let acceptsDrops: Bool
     let actions: ObjectTableActions
     var style: Style = .list
     /// A new non-zero value makes this table the first responder (column style).
@@ -68,8 +72,9 @@ struct ObjectTable: NSViewRepresentable {
         }
         tableView.menu = NSMenu()
         tableView.menu?.delegate = context.coordinator
-        tableView.registerForDraggedTypes([.fileURL])
+        tableView.registerForDraggedTypes(DropContent.pasteboardTypes)
         tableView.setDraggingSourceOperationMask(.copy, forLocal: false)
+        tableView.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
 
         let scrollView = NSScrollView()
         scrollView.documentView = tableView
@@ -424,22 +429,37 @@ struct ObjectTable: NSViewRepresentable {
             if let row = targetRows.first, !row.isFolder { parent.actions.quickLook(row) }
         }
 
-        // MARK: Drops from Finder
+        // MARK: Drag and drop
+
+        func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
+            parent.rows.indices.contains(row) ? parent.actions.dragWriter(parent.rows[row]) : nil
+        }
+
+        func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint,
+                       forRowIndexes rowIndexes: IndexSet) {
+            parent.actions.dragBegan(rowIndexes.compactMap { parent.rows.indices.contains($0) ? parent.rows[$0] : nil })
+        }
+
+        func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+            DropContent.dragged = nil
+        }
+
+        private func folder(at row: Int, _ operation: NSTableView.DropOperation) -> String? {
+            operation == .on && parent.rows.indices.contains(row) && parent.rows[row].isFolder ? parent.rows[row].key : nil
+        }
 
         func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int,
                        proposedDropOperation dropOperation: NSTableView.DropOperation) -> NSDragOperation {
-            guard parent.acceptsDrops, info.draggingSource as? NSTableView !== tableView else { return [] }
-            if dropOperation == .on, parent.rows.indices.contains(row), parent.rows[row].isFolder { return .copy }
-            tableView.setDropRow(-1, dropOperation: .on)
-            return .copy
+            guard let content = DropContent(info.draggingPasteboard) else { return [] }
+            let folder = folder(at: row, dropOperation)
+            if folder == nil { tableView.setDropRow(-1, dropOperation: .on) }
+            return parent.actions.dropOperation(content, folder, info.wantsCopy)
         }
 
         func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo, row: Int,
                        dropOperation: NSTableView.DropOperation) -> Bool {
-            let urls = (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
-            guard !urls.isEmpty else { return false }
-            let folder = dropOperation == .on && parent.rows.indices.contains(row) && parent.rows[row].isFolder ? parent.rows[row].key : nil
-            parent.actions.dropFiles(urls, folder)
+            guard let content = DropContent(info.draggingPasteboard) else { return false }
+            parent.actions.drop(content, folder(at: row, dropOperation), info.wantsCopy)
             return true
         }
     }

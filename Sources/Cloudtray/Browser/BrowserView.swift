@@ -15,14 +15,13 @@ struct BrowserView: View {
             Divider()
             ZStack {
                 if model.isColumnView {
-                    ColumnBrowserView(model: model, workspace: workspace)
+                    ColumnBrowserView(model: model, workspace: workspace, session: session)
                 } else {
                     ObjectTable(rows: model.rows, revision: model.rowsRevision, selection: model.selection,
                                 showsVersions: model.mode == .versions, sortColumn: model.sortColumn, sortAscending: model.sortAscending,
-                                acceptsDrops: !model.isReadOnly, actions: tableActions)
+                                actions: tableActions)
                     listingOverlay
                 }
-                busyOverlay
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
@@ -45,36 +44,6 @@ struct BrowserView: View {
         } message: {
             Text(model.pendingDelete?.message ?? "")
         }
-        .confirmationDialog(uploadConflictTitle, isPresented: Binding(get: { model.pendingUploadConflict != nil },
-                                                                       set: { if !$0 { model.pendingUploadConflict = nil } }),
-                            titleVisibility: .visible) {
-            Button(model.pendingUploadConflict?.check.existing.isEmpty == true ? "Upload Anyway" : "Replace") { model.resolveUploadConflict(replace: true) }
-            Button(model.pendingUploadConflict?.check.unverified.isEmpty == false ? "Skip These" : "Skip Existing") { model.resolveUploadConflict(replace: false) }
-            Button("Cancel", role: .cancel) { model.pendingUploadConflict = nil }
-        } message: {
-            Text(uploadConflictMessage)
-        }
-    }
-
-    private var uploadConflictTitle: String {
-        guard let conflict = model.pendingUploadConflict else { return "" }
-        let existing = conflict.check.existing
-        if existing.isEmpty { return "Upload without checking for existing objects?" }
-        return existing.count == 1 ? "Replace “\(ObjectPath.lastComponent(of: existing.first ?? ""))”?"
-            : "Replace \(existing.count.formatted()) existing objects?"
-    }
-
-    private var uploadConflictMessage: String {
-        guard let conflict = model.pendingUploadConflict else { return "" }
-        let place = "\(model.bucket)/\(conflict.destination)"
-        var parts: [String] = []
-        if !conflict.check.existing.isEmpty { parts.append("Objects with the same keys already exist in \(place).") }
-        let unverified = conflict.check.unverified.count
-        if unverified > 0 {
-            parts.append("Could not check whether \(unverified == 1 ? "1 file is" : "\(unverified.formatted()) files are") already in \(place). "
-                + "Objects with the same keys would be replaced.")
-        }
-        return parts.joined(separator: " ")
     }
 
     /// Loading, error and empty states of the list.
@@ -114,34 +83,13 @@ struct BrowserView: View {
 
     private var emptyTitle: String { model.mode == .allFiles ? "No Files" : "Empty Folder" }
 
-    /// Progress of counting objects for an operation (both views).
-    @ViewBuilder
-    private var busyOverlay: some View {
-        if let message = model.busyMessage {
-            VStack {
-                Spacer()
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text(message).font(.callout)
-                    Button("Cancel") { model.cancelBusy() }.buttonStyle(.borderless)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(.regularMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(.separator.opacity(0.5)))
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                .padding(.bottom, 16)
-            }
-        }
-    }
-
     private var tableActions: ObjectTableActions {
         var actions = ObjectTableActions()
         actions.open = { model.open($0) }
         actions.selectionChanged = { model.selection = $0 }
         actions.nearEnd = { model.loadMoreIfNeeded() }
         actions.sort = { model.setSort($0, ascending: $1) }
-        actions.dropFiles = { urls, folder in model.upload(urls, into: folder) }
+        actions.enableDragAndDrop(session: session, workspace: workspace, bucket: model.bucket, folder: model.prefix)
         actions.delete = { model.requestDelete($0) }
         actions.quickLook = { model.sheet = .preview($0) }
         actions.menu = { rows in ObjectMenuBuilder(model: model, workspace: workspace).menu(for: rows, folder: model.prefix) }

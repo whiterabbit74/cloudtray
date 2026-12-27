@@ -39,6 +39,9 @@ public struct StorageTransferExecutor: TransferExecutor {
                 try Task.checkCancellation()
                 try await storage.deleteObject(bucket: request.sourceBucket, key: request.sourceKey, versionID: request.sourceVersionID)
             }
+        case let .relay(source, sourceBucket, reference, bucket, key):
+            try await StorageRelay(executor: self).copy(item, source: source, from: reference, bucket: sourceBucket, to: key, bucket: bucket,
+                                                        checkpoint: checkpoint, progress: progress, onCheckpoint: onCheckpoint)
         case let .delete(bucket, objects):
             let result = try await storage.deleteObjects(bucket: bucket, objects: objects)
             progress(Int64(result.deleted.count))
@@ -50,8 +53,9 @@ public struct StorageTransferExecutor: TransferExecutor {
     }
 
     public func discard(_ item: TransferItem, checkpoint: UploadCheckpoint?) async {
+        if case .relay = item.kind { StorageRelay.discard(item.id) }
         switch item.kind {
-        case .upload:
+        case .upload, .relay:
             if let checkpoint {
                 try? await storage.abortMultipartUpload(bucket: checkpoint.bucket, key: checkpoint.key, uploadID: checkpoint.uploadID)
             }

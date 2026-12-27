@@ -131,7 +131,7 @@ struct TransferDestinationSheet: View {
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
-            Text("Copies happen inside the service (no data passes through this Mac). Objects with the same keys at the destination are replaced.\(move ? " Originals are deleted after each copy succeeds." : "")")
+            Text("Copies happen inside the service (no data passes through this Mac). You are asked before anything at the destination is replaced.\(move ? " Originals are deleted after each copy succeeds." : "")")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

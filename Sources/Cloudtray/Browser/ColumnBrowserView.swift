@@ -7,6 +7,7 @@ import SwiftUI
 struct ColumnBrowserView: View {
     @Bindable var model: BrowserModel
     let workspace: WorkspaceModel
+    let session: WindowSession
 
     static let columnWidth: CGFloat = 260
 
@@ -43,7 +44,7 @@ struct ColumnBrowserView: View {
         return ZStack {
             ObjectTable(rows: rows, revision: isCurrent ? model.rowsRevision : (listing?.revision ?? 0),
                         selection: isCurrent ? model.selection : highlight, showsVersions: false,
-                        sortColumn: model.sortColumn, sortAscending: model.sortAscending, acceptsDrops: !model.isReadOnly,
+                        sortColumn: model.sortColumn, sortAscending: model.sortAscending,
                         actions: actions(for: prefix), style: .column, focusRequest: model.focusRequest(for: prefix))
             if isCurrent {
                 ColumnStatus(isLoading: model.isLoading, error: model.error, isEmpty: rows.isEmpty,
@@ -67,7 +68,7 @@ struct ColumnBrowserView: View {
                 model.columns.listing(for: column)?.loadMore()
             }
         }
-        actions.dropFiles = { urls, folder in model.upload(urls, into: folder ?? column) }
+        actions.enableDragAndDrop(session: session, workspace: workspace, bucket: model.bucket, folder: column)
         actions.delete = { model.requestDelete($0) }
         actions.quickLook = { model.sheet = .preview($0) }
         actions.menu = { rows in ObjectMenuBuilder(model: model, workspace: workspace).menu(for: rows, folder: column) }

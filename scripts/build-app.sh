@@ -67,6 +67,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticTermination</key><false/>
+  <key>UTExportedTypeDeclarations</key>
+  <array><dict>
+    <key>UTTypeIdentifier</key><string>com.rabbitmade.cloudtray.items</string>
+    <key>UTTypeDescription</key><string>Cloudtray items</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+  </dict></array>
   <key>NSHumanReadableCopyright</key><string>Cloudtray — a native object storage client</string>
 </dict>
 </plist>

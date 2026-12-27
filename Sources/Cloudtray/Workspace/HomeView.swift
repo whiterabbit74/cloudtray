@@ -19,6 +19,7 @@ struct HomeView: View {
                         session.go(to: .storage(account.id))
                     }
                     .contextMenu { actions.menu(for: .storage(account.id)) }
+                    .dropTarget(.storage(account.id), in: session)
                 }
                 Button(action: actions.newStorage) {
                     VStack(spacing: 8) {
@@ -76,6 +77,7 @@ struct StorageView: View {
                             workspace.open(bucket: bucket.name)
                         }
                         .contextMenu { actions.menu(for: bucket, in: workspace) }
+                        .dropTarget(.folder(workspace.account.id, bucket: bucket.name, prefix: ""), in: session)
                     }
                 }
             }
@@ -210,6 +212,7 @@ struct PlaceCrumbs: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title ?? "All Storages")
+        .dropTarget(place, in: session)
     }
 
     private func label(_ place: StoragePlace) -> (title: String?, symbol: String?) {

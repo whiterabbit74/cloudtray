@@ -168,6 +168,7 @@ struct StorageTreeView: View {
                             TreeRow(row: row, place: place, session: session)
                                 .tag(row.id)
                                 .contextMenu { actions.menu(for: place) }
+                                .dropTarget(place, in: session) { if !session.tree.isExpanded(place) { session.tree.toggle(place) } }
                         case .note:
                             Text(row.name)
                                 .font(.caption)

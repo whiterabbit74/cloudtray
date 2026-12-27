@@ -100,7 +100,7 @@ public struct ObjectEnumerator: Sendable {
     }
 
     /// Calls `body` with each page of objects (≤ 1,000). Stops early when `body` returns false.
-    public func forEachPage(bucket: String, prefix: String, body: ([ObjectEntry]) async throws -> Bool) async throws {
+    public func forEachPage(isolation: isolated (any Actor)? = #isolation, bucket: String, prefix: String, body: ([ObjectEntry]) async throws -> Bool) async throws {
         var token: ListToken?
         repeat {
             try Task.checkCancellation()

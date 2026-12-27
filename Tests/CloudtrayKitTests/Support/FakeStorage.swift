@@ -148,10 +148,16 @@ final class FakeStorage: ObjectStorage {
 
     func downloadObject(bucket: String, key: String, versionID: String?, range: ByteRange?, ifMatch: String?, descriptor: Int32,
                         fileOffset: Int64, progress: TransferProgressHandler?) async throws -> ObjectMetadata {
-        throw StorageError.invalidRequest("not supported")
+        let stored = try object(bucket, key)
+        let slice = range.map { stored.data.subdata(in: Int($0.first)..<min(Int($0.last) + 1, stored.data.count)) } ?? stored.data
+        let written = slice.withUnsafeBytes { pwrite(descriptor, $0.baseAddress, $0.count, off_t(fileOffset)) }
+        guard written == slice.count else { throw StorageError.localFile("write failed") }
+        progress?(Int64(slice.count))
+        return try await headObject(bucket: bucket, key: key, versionID: versionID)
     }
 
     func putObject(bucket: String, key: String, body: Data, options: ObjectWriteOptions, progress: TransferProgressHandler?) async throws -> PutResult {
+        progress?(Int64(body.count))
         record("putObject")
         put(bucket, key, body, options: options)
         return PutResult(eTag: "\"new\"", versionID: nil)
