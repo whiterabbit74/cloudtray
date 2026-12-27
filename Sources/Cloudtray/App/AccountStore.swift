@@ -11,6 +11,8 @@ final class AccountStore {
     private(set) var accounts: [StorageAccount] = []
     var lastError: String?
     let repository: AccountRepository
+    /// Told about accounts whose connection may have changed, and about removed ones (nil).
+    @ObservationIgnored var onChange: ((UUID, StorageAccount?) -> Void)?
 
     init(repository: AccountRepository) {
         self.repository = repository
@@ -36,6 +38,7 @@ final class AccountStore {
             accounts.append(account)
         }
         try persist()
+        onChange?(account.id, account)
         return account
     }
 
@@ -51,6 +54,7 @@ final class AccountStore {
         try? repository.delete(account)
         TransferStore.removeAll(in: repository.directory, accountID: account.id)
         try? persist()
+        onChange?(account.id, nil)
     }
 
     func duplicate(_ account: StorageAccount) -> StorageAccount? {
@@ -60,6 +64,7 @@ final class AccountStore {
         copy.lastConnectedAt = nil
         copy.createdAt = Date()
         copy.isFavorite = false
+        copy.isDisk = false
         return try? save(copy, secretAccessKey: repository.secretAccessKey(for: account), sessionToken: repository.sessionToken(for: account))
     }
 
@@ -103,6 +108,7 @@ final class AccountStore {
         }
         accounts = next
         try persist()
+        for account in imported { onChange?(account.id, account) }
         return imported
     }
 
@@ -129,6 +135,7 @@ final class AppServices {
     /// Accounts and credentials on their way to windows opened by this process (in memory only).
     let windowHandoff = WindowHandoff<WindowConnection>()
     let usage: UsageStore
+    let disks: DiskStore
 
     private init() {
         // `--data-dir <path>` isolates accounts (and keeps secrets in memory) for demos and visual checks.
@@ -139,5 +146,6 @@ final class AppServices {
             accounts = AccountStore(repository: AccountRepository())
         }
         usage = UsageStore(directory: accounts.repository.directory)
+        disks = DiskStore(accounts: accounts)
     }
 }

@@ -232,6 +232,7 @@ private struct TreeRow: View {
                 }
                 Spacer(minLength: 0)
                 if session.isConnecting(id) { ProgressView().controlSize(.mini) }
+                if account.isDisk { DiskButton(account: account) }
             } else {
                 Image(systemName: isBucket ? "shippingbox.fill" : "folder.fill")
                     .foregroundStyle(Color(nsColor: .folderTint))

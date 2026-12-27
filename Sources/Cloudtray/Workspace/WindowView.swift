@@ -169,6 +169,12 @@ struct StorageActions {
         let isSaved = session.store.account(id: account.id) != nil
         Button("Open") { session.go(to: .storage(account.id)) }
         Button("Open in New Window") { if let request = session.windowRequest(for: account.id) { openWindow(request) } }
+        if isSaved {
+            let disks = AppServices.shared.disks
+            Divider()
+            Toggle("Show as Disk in Finder", isOn: Binding(get: { account.isDisk }, set: { disks.setDisk($0, for: account.id) }))
+            if let url = disks.url(of: account.id) { Button("Open in Finder") { NSWorkspace.shared.open(url) } }
+        }
         Divider()
         Button("Edit…") { edit(account) }.disabled(!isSaved)
         Button(account.isFavorite ? "Remove from Favorites" : "Add to Favorites") { session.store.toggleFavorite(account) }.disabled(!isSaved)

@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PreviewLoader.cleanUp()
         SnapshotTool.scheduleIfRequested()
         UpdateController.shared.scheduleAutomaticCheck()
+        if !SnapshotTool.isRequested { AppServices.shared.disks.start() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -69,13 +70,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // AppKit fulfils promised files that are still on the pasteboard while quitting, and waits for a receiver forever.
         let pasteboard = NSPasteboard(name: .drag)
         if pasteboard.availableType(from: [DropContent.pasteboardTypes[0]]) != nil { pasteboard.clearContents() }
-        guard !LiveTransfers.shared.isEmpty else { return .terminateNow }
+        let disks = AppServices.shared.disks
+        guard !LiveTransfers.shared.isEmpty || !disks.isEmpty else { return .terminateNow }
         // Logging out, restarting and shutting down are not held up by a question: transfers continue later anyway.
         let isSystemQuit = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
         guard isSystemQuit || SnapshotTool.isRequested || LiveTransfers.shared.confirmInterruptingAll(action: "Quit") else {
             return .terminateCancel
         }
         Task {
+            // Finder would hang on a disk whose app is gone.
+            guard await disks.ejectAll(asking: !isSystemQuit) else { return sender.reply(toApplicationShouldTerminate: false) }
             await LiveTransfers.shared.suspendAll()
             sender.reply(toApplicationShouldTerminate: true)
         }

@@ -129,6 +129,8 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
     public var partSizeMiB: Int
     /// AI access through the MCP server (off unless the user opts in).
     public var mcpAccess: MCPAccess
+    /// Mounted as a disk whenever the app runs, so it is in Finder's sidebar.
+    public var isDisk = false
     public var createdAt: Date
     public var lastConnectedAt: Date?
 
@@ -158,7 +160,7 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, color, isFavorite, kind, endpoint, region, addressing, ossEndpointKind, ossSignatureVersion, usesCustomDomain,
-             customDomainBucket, listAPIVersion, accessKeyID, defaultBucket, isReadOnly, server, partSizeMiB, mcpAccess, createdAt, lastConnectedAt
+             customDomainBucket, listAPIVersion, accessKeyID, defaultBucket, isReadOnly, server, partSizeMiB, mcpAccess, isDisk, createdAt, lastConnectedAt
     }
 
     /// Lenient decoding: fields added in later versions fall back to the preset defaults.
@@ -183,6 +185,7 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
         server = (try? container.decodeIfPresent(ServerLogin.self, forKey: .server)) ?? ServerLogin()
         partSizeMiB = try container.decodeIfPresent(Int.self, forKey: .partSizeMiB) ?? Self.defaultPartSizeMiB
         mcpAccess = (try? container.decodeIfPresent(MCPAccess.self, forKey: .mcpAccess)) ?? .disabled
+        isDisk = try container.decodeIfPresent(Bool.self, forKey: .isDisk) ?? false
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         lastConnectedAt = try container.decodeIfPresent(Date.self, forKey: .lastConnectedAt)
     }
