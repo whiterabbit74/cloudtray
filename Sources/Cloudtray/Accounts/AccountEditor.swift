@@ -3,217 +3,10 @@ import CloudtrayKit
 import StorageKit
 import SwiftUI
 
-/// Account manager: saved accounts on the left, editor (or welcome) on the right.
-struct AccountsView: View {
-    @Bindable var session: WindowSession
-    let store: AccountStore
-    @Environment(\.openWindow) private var openWindow
-
-    @State private var selection: UUID?
-    @State private var draft: AccountDraft?
-    @State private var search = ""
-    @State private var pendingDelete: StorageAccount?
-    @State private var showingImport = false
-
-    var body: some View {
-        NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 360)
-        } detail: {
-            detail
-        }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    openWindow(id: RootView.windowGroupID)
-                } label: {
-                    Label("New Window", systemImage: "macwindow.badge.plus")
-                }
-                .help("Open another window with its own connection (⌘N)")
-            }
-        }
-        .onChange(of: selection) { _, newValue in
-            if let account = store.account(id: newValue) { draft = AccountDraft(account: account, store: store) }
-        }
-        .onAppear(perform: selectFirstIfNeeded)
-        .onChange(of: store.accounts.count) { _, _ in selectFirstIfNeeded() }
-        .onChange(of: store.account(id: selection)) { _, latest in
-            // Changes made elsewhere (Settings → MCP, favourites) refresh an unedited editor.
-            if let latest, let current = draft, current.accountID == latest.id, !current.hasEdits, current.base != latest {
-                draft = AccountDraft(account: latest, store: store)
-            }
-        }
-        .sheet(isPresented: $showingImport) {
-            ImportCredentialsSheet(store: store) { imported in
-                if let first = imported.first { selection = first.id }
-            }
-        }
-        .confirmationDialog("Delete “\(pendingDelete?.displayName ?? "")”?",
-                            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                if let account = pendingDelete {
-                    store.delete(account)
-                    if selection == account.id {
-                        selection = nil
-                        draft = nil
-                    }
-                }
-                pendingDelete = nil
-            }
-        } message: {
-            Text("The saved account and its Keychain secrets will be removed. Objects in the storage service are not affected.")
-        }
-    }
-
-    private var sidebar: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Filter accounts", text: $search).textFieldStyle(.plain)
-                if !search.isEmpty {
-                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            List(selection: $selection) {
-                if !store.favorites.isEmpty { Section("Favorites") { rows(filtered(store.favorites)) } }
-                if !store.recents.isEmpty { Section("Recent") { rows(filtered(store.recents)) } }
-                if !store.others.isEmpty { Section("Saved") { rows(filtered(store.others)) } }
-            }
-            .listStyle(.sidebar)
-            .overlay {
-                if store.accounts.isEmpty {
-                    ContentUnavailableView("No Accounts", systemImage: "shippingbox", description: Text("Add an object store or a cloud drive."))
-                }
-            }
-            VStack(spacing: 8) {
-                Button {
-                    newAccount()
-                } label: {
-                    Label("New Account", systemImage: "plus").frame(maxWidth: .infinity)
-                }
-                .controlSize(.large)
-                .buttonStyle(.borderedProminent)
-                Button {
-                    showingImport = true
-                } label: {
-                    Label("Import from CLI Config…", systemImage: "terminal").frame(maxWidth: .infinity)
-                }
-                .controlSize(.regular)
-                HStack(spacing: 8) {
-                    Button {
-                        session.connectionTransfer = .export
-                    } label: {
-                        Label("Export…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                    }
-                    .disabled(store.accounts.isEmpty)
-                    .help("Export all connections to one file, to import on another Mac")
-                    Button {
-                        if let request = ConnectionTransferRequest.chooseImportFile() { session.connectionTransfer = request }
-                    } label: {
-                        Label("Import…", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
-                    }
-                    .help("Import connections exported from another Mac")
-                }
-                .controlSize(.regular)
-            }
-            .padding(12)
-        }
-        .placedBelowWindowToolbar()
-    }
-
-    private func filtered(_ accounts: [StorageAccount]) -> [StorageAccount] {
-        guard !search.isEmpty else { return accounts }
-        return accounts.filter { $0.displayName.localizedCaseInsensitiveContains(search) || $0.summary.localizedCaseInsensitiveContains(search) }
-    }
-
-    private func rows(_ accounts: [StorageAccount]) -> some View {
-        ForEach(accounts) { account in
-            AccountRow(account: account)
-                .tag(account.id)
-                .contextMenu {
-                    Button("Connect") { session.connect(account: account, store: store) }
-                    Button("Open in New Window") {
-                        if let request = session.windowRequest(for: account, store: store) { openWindow(id: RootView.windowGroupID, value: request) }
-                    }
-                    Divider()
-                    Button(account.isFavorite ? "Remove from Favorites" : "Add to Favorites") { store.toggleFavorite(account) }
-                    Button("Duplicate") { if let copy = store.duplicate(account) { selection = copy.id } }
-                    Divider()
-                    Button("Delete…", role: .destructive) { pendingDelete = account }
-                }
-                .onTapGesture(count: 2) { session.connect(account: account, store: store) }
-        }
-    }
-
-    @ViewBuilder
-    private var detail: some View {
-        if let draft {
-            AccountEditorView(draft: draft, store: store, session: session) { saved in selection = saved.id }
-                .id(draft.accountID ?? draft.account.id)
-        } else {
-            WelcomeView(onNew: newAccount, onImport: { showingImport = true }, onImportConnections: {
-                if let request = ConnectionTransferRequest.chooseImportFile() { session.connectionTransfer = request }
-            })
-                .overlay(alignment: .top) {
-                    // Connects not started from the editor (a window opened for an account, deep links) can fail too.
-                    if let error = session.connectError {
-                        ErrorBanner(message: error) { session.connectError = nil }
-                            .frame(maxWidth: 640)
-                            .padding(20)
-                    }
-                }
-        }
-    }
-
-    private func selectFirstIfNeeded() {
-        guard draft == nil, let first = store.favorites.first ?? store.recents.first ?? store.others.first else { return }
-        selection = first.id
-        draft = AccountDraft(account: first, store: store)
-    }
-
-    private func newAccount() {
-        selection = nil
-        draft = AccountDraft(account: nil, store: store, kind: .amazonS3)
-    }
-}
-
-private struct AccountRow: View {
-    let account: StorageAccount
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Theme.color(for: account.color).gradient)
-                    .frame(width: 26, height: 26)
-                Image(systemName: account.kind.symbolName)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(account.displayName).lineLimit(1)
-                Text(account.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            }
-            Spacer(minLength: 0)
-            if account.mcpAccess != .disabled {
-                Image(systemName: "sparkles").foregroundStyle(.purple).imageScale(.small).help("AI access via MCP: \(account.mcpAccess.title)")
-            }
-            if account.isReadOnly { Image(systemName: "lock.fill").foregroundStyle(.orange).imageScale(.small).help("Read-only") }
-            if account.isFavorite { Image(systemName: "star.fill").foregroundStyle(.yellow).imageScale(.small) }
-        }
-        .padding(.vertical, 2)
-    }
-}
-
-private struct WelcomeView: View {
+/// The home screen before there is any storage.
+struct WelcomeView: View {
+    let session: WindowSession
     let onNew: () -> Void
-    let onImport: () -> Void
-    let onImportConnections: () -> Void
 
     var body: some View {
         VStack(spacing: 24) {
@@ -224,20 +17,16 @@ private struct WelcomeView: View {
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 12) {
-                Button("New Account…", action: onNew)
+                Button("Add Storage…", action: onNew)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
-                Button("Import Connections…", action: onImportConnections)
+                Button("Import Connections…") {
+                    if let request = ConnectionTransferRequest.chooseImportFile() { session.connectionTransfer = request }
+                }
                     .controlSize(.large)
                     .help("Moving from another Mac? Import the file from File ▸ Export Connections… there")
-                Button("Import from CLI Config…", action: onImport)
+                Button("Import from CLI Config…") { session.sheet = .importCredentials }
                     .controlSize(.large)
-            }
-            HStack(spacing: 14) {
-                FeaturePill(icon: "list.bullet.rectangle", text: "Millions of objects")
-                FeaturePill(icon: "square.stack.3d.up", text: "Multipart & resume")
-                FeaturePill(icon: "clock.arrow.circlepath", text: "Versions")
-                FeaturePill(icon: "link", text: "Presigned links")
             }
         }
         .padding(40)
@@ -245,27 +34,13 @@ private struct WelcomeView: View {
     }
 }
 
-private struct FeaturePill: View {
-    let icon: String
-    let text: String
-
-    var body: some View {
-        Label(text, systemImage: icon)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(.quaternary.opacity(0.6), in: Capsule())
-    }
-}
-
 /// Edits one account: provider, endpoint, region, credentials, OSS options and safety settings.
 struct AccountEditorView: View {
     @Bindable var draft: AccountDraft
-    let store: AccountStore
     let session: WindowSession
-    let onSaved: (StorageAccount) -> Void
+    private var store: AccountStore { session.store }
 
+    @Environment(\.dismiss) private var dismiss
     @State private var saveError: String?
     @State private var showSecret = false
 
@@ -293,7 +68,6 @@ struct AccountEditorView: View {
                         Label(message, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(.red)
                     }
                     if let saveError { ErrorBanner(message: saveError) { self.saveError = nil } }
-                    if let error = session.connectError { ErrorBanner(message: error) { session.connectError = nil } }
                 }
                 .padding(28)
                 .frame(maxWidth: 760)
@@ -302,6 +76,8 @@ struct AccountEditorView: View {
             Divider()
             actionBar
         }
+        .frame(width: 780, height: 680)
+        .onDisappear { draft.cancelSignIn() }
     }
 
     private var header: some View {
@@ -545,13 +321,17 @@ struct AccountEditorView: View {
             Button { draft.test() } label: { Label("Test", systemImage: "bolt.horizontal.circle") }
                 .disabled(!draft.isValid)
             Spacer()
-            Button("Save") { _ = save() }
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Save") { if save() != nil { dismiss() } }
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(!draft.isValid)
             Button {
-                if let account = save() { session.connect(account: account, store: store) }
+                if let account = save() {
+                    dismiss()
+                    session.go(to: .storage(account.id))
+                }
             } label: {
-                Text(draft.accountID == nil ? "Save & Connect" : "Connect").frame(minWidth: 110)
+                Text(draft.accountID == nil ? "Add" : "Save & Open").frame(minWidth: 90)
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
@@ -563,12 +343,14 @@ struct AccountEditorView: View {
     }
 
     private func save() -> StorageAccount? {
+        // A connection keeps the settings it was made with, so it ends here.
+        guard session.confirmDisconnect(draft.account.id, action: "Save") else { return nil }
         do {
             let saved = try store.save(draft.accountToSave(latest: store.account(id: draft.accountID)),
                                        secretAccessKey: draft.credentials.secretAccessKey, sessionToken: draft.tokenToSave)
             draft.didSave()
             saveError = nil
-            onSaved(saved)
+            session.disconnect(saved.id)
             return saved
         } catch {
             saveError = describe(error)
@@ -610,7 +392,6 @@ private struct ProviderPicker: View {
 /// Lists credentials found in CLI configuration files and imports the selected ones.
 struct ImportCredentialsSheet: View {
     let store: AccountStore
-    let onImported: ([StorageAccount]) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var found: [ImportedCredential] = []
     @State private var chosen = Set<String>()
@@ -665,16 +446,14 @@ struct ImportCredentialsSheet: View {
     }
 
     private func importChosen() {
-        var imported: [StorageAccount] = []
         for credential in found where chosen.contains(credential.id) {
             do {
-                imported.append(try store.save(credential.makeAccount(), secretAccessKey: credential.secretAccessKey, sessionToken: credential.sessionToken))
+                try store.save(credential.makeAccount(), secretAccessKey: credential.secretAccessKey, sessionToken: credential.sessionToken)
             } catch {
                 self.error = describe(error)
                 return
             }
         }
-        onImported(imported)
         dismiss()
     }
 }

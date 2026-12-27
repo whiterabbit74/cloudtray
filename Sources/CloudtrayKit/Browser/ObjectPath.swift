@@ -1,13 +1,26 @@
 import Foundation
 
-/// A place in the browser: a bucket and a folder prefix (empty = bucket root, otherwise ending in `/`).
-public struct BrowserLocation: Hashable, Sendable, Codable {
-    public var bucket: String
-    public var prefix: String
+/// Everything a window can show: all storages, one storage's buckets, or a folder (`""` is the bucket's root, any other
+/// prefix ends in `/`).
+public enum StoragePlace: Hashable, Sendable {
+    case home
+    case storage(UUID)
+    case folder(UUID, bucket: String, prefix: String)
 
-    public init(bucket: String, prefix: String = "") {
-        self.bucket = bucket
-        self.prefix = prefix
+    public var accountID: UUID? {
+        switch self {
+        case .home: nil
+        case let .storage(id), let .folder(id, _, _): id
+        }
+    }
+
+    /// The place that contains this one.
+    public var parent: StoragePlace? {
+        switch self {
+        case .home: nil
+        case .storage: .home
+        case let .folder(id, bucket, prefix): ObjectPath.parent(of: prefix).map { .folder(id, bucket: bucket, prefix: $0) } ?? .storage(id)
+        }
     }
 }
 
@@ -70,18 +83,18 @@ public enum ObjectPath {
 public struct NavigationHistory: Sendable, Hashable {
     public static let limit = 100
 
-    public private(set) var current: BrowserLocation
-    private var back: [BrowserLocation] = []
-    private var forward: [BrowserLocation] = []
+    public private(set) var current: StoragePlace
+    private var back: [StoragePlace] = []
+    private var forward: [StoragePlace] = []
 
-    public init(start: BrowserLocation) {
+    public init(start: StoragePlace) {
         current = start
     }
 
     public var canGoBack: Bool { !back.isEmpty }
     public var canGoForward: Bool { !forward.isEmpty }
 
-    public mutating func visit(_ location: BrowserLocation) {
+    public mutating func visit(_ location: StoragePlace) {
         guard location != current else { return }
         back.append(current)
         if back.count > Self.limit { back.removeFirst(back.count - Self.limit) }
@@ -89,8 +102,14 @@ public struct NavigationHistory: Sendable, Hashable {
         current = location
     }
 
+    /// Puts `location` where the current one is, for places that only lead on to another one.
+    public mutating func replaceCurrent(with location: StoragePlace) {
+        current = location
+        if back.last == location { back.removeLast() }
+    }
+
     @discardableResult
-    public mutating func goBack() -> BrowserLocation? {
+    public mutating func goBack() -> StoragePlace? {
         guard let previous = back.popLast() else { return nil }
         forward.append(current)
         current = previous
@@ -98,7 +117,7 @@ public struct NavigationHistory: Sendable, Hashable {
     }
 
     @discardableResult
-    public mutating func goForward() -> BrowserLocation? {
+    public mutating func goForward() -> StoragePlace? {
         guard let next = forward.popLast() else { return nil }
         back.append(current)
         current = next

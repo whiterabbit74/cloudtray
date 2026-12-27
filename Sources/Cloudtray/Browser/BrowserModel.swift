@@ -69,7 +69,8 @@ final class BrowserModel {
     let storage: any ObjectStorage
     private weak var workspace: WorkspaceModel?
 
-    private(set) var history: NavigationHistory
+    /// The current folder (`""` is the bucket's root).
+    private(set) var prefix: String
     var filterText = "" { didSet { if filterText != oldValue { scheduleFilterReload() } } }
     private(set) var mode: Mode = .objects
     private(set) var rows: [ListingRow] = []
@@ -124,17 +125,13 @@ final class BrowserModel {
         self.bucket = bucket
         storage = workspace.storage
         self.workspace = workspace
-        history = NavigationHistory(start: BrowserLocation(bucket: bucket, prefix: prefix))
+        self.prefix = prefix
         accumulator = ListingAccumulator(prefix: prefix)
         viewStyle = BrowserViewStyle.stored(in: .standard)
     }
 
-    var prefix: String { history.current.prefix }
     var isReadOnly: Bool { workspace?.isReadOnly ?? true }
     var breadcrumbs: [ObjectPath.Crumb] { ObjectPath.breadcrumbs(prefix: prefix) }
-    var canGoBack: Bool { history.canGoBack }
-    var canGoForward: Bool { history.canGoForward }
-    var canGoUp: Bool { ObjectPath.parent(of: prefix) != nil }
     var selectedRows: [ListingRow] { selection.isEmpty ? [] : rows.filter { selection.contains($0.id) } }
     var folderCount: Int { mode == .versions ? versionFolders.count : accumulator.folderCount }
     var objectCount: Int { mode == .versions ? versionItems.count : accumulator.objectCount }
@@ -163,38 +160,21 @@ final class BrowserModel {
 
     // MARK: Navigation
 
-    func navigate(to prefix: String) {
-        visit(prefix)
-    }
-
-    func goBack() {
-        changeLocation { $0.goBack() != nil }
-    }
-
-    func goForward() {
-        changeLocation { $0.goForward() != nil }
-    }
-
-    func goUp() {
-        guard let parent = ObjectPath.parent(of: prefix) else { return }
-        navigate(to: parent)
-    }
+    /// Opens a folder of this bucket and enters it in the window's history.
+    func navigate(to prefix: String) { visit(prefix) }
 
     private func visit(_ folder: String, listingDelay: UInt64 = 0) {
         guard folder != prefix else { return }
-        let location = BrowserLocation(bucket: bucket, prefix: folder)
-        changeLocation(listingDelay: listingDelay) { history in
-            history.visit(location)
-            return true
-        }
+        show(folder, listingDelay: listingDelay)
+        workspace?.didVisit(bucket: bucket, prefix: folder)
     }
 
-    /// Moves in the history, hands the old listing to its column (column view) and lists the new folder, or adopts
-    /// its column's listing when it already has one.
-    private func changeLocation(listingDelay: UInt64 = 0, _ move: (inout NavigationHistory) -> Bool) {
-        let previous = prefix
+    /// Hands the old listing to its column (column view) and lists `folder`, or adopts its column's listing when it
+    /// already has one. The window's history stays as it is.
+    func show(_ folder: String, listingDelay: UInt64 = 0) {
+        guard folder != prefix else { return }
         let handed = isColumnView ? columnState() : nil
-        guard move(&history), prefix != previous else { return }
+        prefix = folder
         clearFilterWithoutReload()
         selection = []
         let seed = syncColumns(handed: handed)
@@ -412,6 +392,9 @@ final class BrowserModel {
         isLoadingAll = false
         isLoadingMore = false
         await flushPending(generation: current)
+        if current == generation, mode == .objects, filterText.isEmpty, error == nil, !hasMore {
+            workspace?.didList(bucket: bucket, prefix: prefix, folders: accumulator.folders.map(\.key))
+        }
         guard current == generation, let key = autoLoad.revealKey else { return }
         if keyListed {
             select(key: key)
@@ -765,7 +748,7 @@ final class BrowserModel {
         }
         let title = entries.count == 1 ? ObjectPath.lastComponent(of: entries[0].key) : "\(entries.count.formatted()) files"
         await workspace.transfers.enqueue(title: title, subtitle: "to \(bucket)/\(destination)", direction: .upload, items: items)
-        workspace.showTransfers = true
+        workspace.window?.showTransfers = true
     }
 
     // MARK: Download
@@ -793,7 +776,7 @@ final class BrowserModel {
             }
             let title = rows.count == 1 ? rows[0].name : "\(items.count.formatted()) files"
             await workspace.transfers.enqueue(title: title, subtitle: "to \(directory.path)", direction: .download, items: items)
-            workspace.showTransfers = true
+            workspace.window?.showTransfers = true
         }
     }
 

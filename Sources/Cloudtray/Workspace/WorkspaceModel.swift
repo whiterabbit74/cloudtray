@@ -4,13 +4,7 @@ import Observation
 import StorageKit
 import StorageSigning
 
-struct Toast: Equatable, Identifiable {
-    let id = UUID()
-    let message: String
-    let isError: Bool
-}
-
-/// One connected account in one window: buckets, the open bucket's browser, transfers and notifications.
+/// One connected account in one window: buckets, the open bucket's browser and transfers.
 @MainActor
 @Observable
 final class WorkspaceModel {
@@ -21,22 +15,17 @@ final class WorkspaceModel {
     let storage: any ObjectStorage
     let transfers: TransfersModel
 
-    var buckets: [BucketInfo]
-    var bucketFilter = ""
-    var isLoadingBuckets = false
-    var bucketsError: String?
+    private(set) var buckets: [BucketInfo]
+    private(set) var isLoadingBuckets = false
+    private(set) var bucketsError: String?
     private(set) var browser: BrowserModel?
-    var toast: Toast?
-    var showInspector = true
-    var showTransfers = false
-    var settingsBucket: String?
-    var isCreatingBucket = false
-
-    private var toastTask: Task<Void, Never>?
+    /// The window that shows this account.
+    private(set) weak var window: WindowSession?
     private var bucketsTask: Task<Void, Never>?
 
     init(account: StorageAccount, credentials: SigningCredentials, storage: any ObjectStorage, buckets: [BucketInfo],
-         transferStore: TransferStore?) {
+         transferStore: TransferStore?, window: WindowSession) {
+        self.window = window
         self.account = account
         self.credentials = credentials
         self.storage = storage
@@ -48,13 +37,9 @@ final class WorkspaceModel {
 
     var isReadOnly: Bool { account.isReadOnly || storage.isReadOnly }
     var capabilities: StorageCapabilities { storage.capabilities }
-    var selectedBucket: String? { browser?.bucket }
 
-    var visibleBuckets: [BucketInfo] {
-        let filter = bucketFilter.trimmingCharacters(in: .whitespaces)
-        guard !filter.isEmpty else { return buckets }
-        return buckets.filter { $0.name.localizedCaseInsensitiveContains(filter) }
-    }
+    /// The bucket that is all of the storage (a drive): it is opened directly instead of being shown as a folder.
+    var onlyBucket: String? { !capabilities.supports(.bucketManagement) && buckets.count == 1 ? buckets[0].name : nil }
 
     func region(of bucket: String) -> String? {
         buckets.first { $0.name == bucket }?.region ?? storage.knownRegion(of: bucket)
@@ -78,10 +63,15 @@ final class WorkspaceModel {
         }
     }
 
-    /// Opens a bucket at a prefix (keeps the current browser when only the prefix changes).
+    /// Goes to a folder in the window.
     func open(bucket: String, prefix: String = "") {
+        window?.go(to: .folder(account.id, bucket: bucket, prefix: prefix))
+    }
+
+    /// Makes the browser show a folder; the window decides when.
+    func show(bucket: String, prefix: String) {
         if let browser, browser.bucket == bucket {
-            browser.navigate(to: prefix)
+            browser.show(prefix)
             return
         }
         browser?.cancelWork()
@@ -90,11 +80,22 @@ final class WorkspaceModel {
         model.reload()
     }
 
+    /// The browser went to a folder by itself.
+    func didVisit(bucket: String, prefix: String) {
+        window?.didVisit(.folder(account.id, bucket: bucket, prefix: prefix))
+    }
+
+    /// The browser knows every folder in `prefix`, which saves the sidebar a request.
+    func didList(bucket: String, prefix: String, folders: [String]) {
+        window?.tree.update(.folder(account.id, bucket: bucket, prefix: prefix), folders: folders)
+    }
+
     func createBucket(name: String, region: String?) async -> Bool {
         do {
             try await storage.createBucket(name, region: region)
             buckets.append(BucketInfo(name: name, creationDate: Date(), region: region ?? account.region))
             buckets.sort { $0.name < $1.name }
+            window?.tree.refresh(account.id)
             showToast("Created bucket “\(name)”")
             open(bucket: name)
             return true
@@ -111,7 +112,9 @@ final class WorkspaceModel {
             if browser?.bucket == bucket.name {
                 browser?.cancelWork()
                 browser = nil
+                if window?.workspace === self { window?.go(to: .storage(account.id)) }
             }
+            window?.tree.refresh(account.id)
             showToast("Deleted bucket “\(bucket.name)”")
         } catch let error as StorageError where error.code == "BucketNotEmpty" {
             showToast("“\(bucket.name)” is not empty. Delete its objects (and versions) first.", isError: true)
@@ -125,31 +128,23 @@ final class WorkspaceModel {
     private func restoreTransfers() async {
         let count = await transfers.restore()
         guard count > 0 else { return }
-        showTransfers = true
+        window?.showTransfers = true
         showToast(count == 1 ? "Restored 1 unfinished transfer" : "Restored \(count.formatted()) unfinished transfers")
     }
 
     private func transferFinished(_ job: TransferJob) {
         if case .failed = job.status {
             showToast("\(job.title): \(job.failures.first?.message ?? "failed")", isError: true)
-        } else if job.status == .completed, job.direction != .download {
-            browser?.refreshSoon()
         } else if job.status == .completed, job.direction == .download {
             showToast("Downloaded \(job.title)")
+        } else if job.status == .completed {
+            browser?.refreshSoon()
+            window?.tree.refresh(account.id)
+            AppServices.shared.usage.refresh(self, isForced: true)
         }
     }
 
-    // MARK: Notifications
-
-    func showToast(_ message: String, isError: Bool = false) {
-        toast = Toast(message: message, isError: isError)
-        toastTask?.cancel()
-        toastTask = Task {
-            try? await Task.sleep(nanoseconds: isError ? 6_000_000_000 : 3_000_000_000)
-            guard !Task.isCancelled else { return }
-            toast = nil
-        }
-    }
+    func showToast(_ message: String, isError: Bool = false) { window?.showToast(message, isError: isError) }
 
     func shutdown() {
         bucketsTask?.cancel()

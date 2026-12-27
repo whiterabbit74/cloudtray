@@ -2,27 +2,51 @@ import CloudtrayKit
 import StorageKit
 import SwiftUI
 
+/// The transfers of every storage connected in a window.
+@MainActor
+private struct TransferSummary {
+    let models: [TransfersModel]
+
+    /// Newest first.
+    var jobs: [(job: TransferJob, model: TransfersModel)] {
+        models.flatMap { model in model.jobs.map { ($0, model) } }.sorted { $0.0.createdAt > $1.0.createdAt }
+    }
+    var activeCount: Int { models.reduce(0) { $0 + $1.activeCount } }
+    var bytesPerSecond: Double { models.reduce(0) { $0 + $1.snapshot.totalBytesPerSecond } }
+
+    /// Overall progress of unfinished jobs (nil when idle).
+    var fraction: Double? {
+        let active = models.flatMap(\.jobs).filter { $0.status == .running || $0.status == .queued }
+        guard !active.isEmpty else { return nil }
+        let total = active.reduce(Int64(0)) { $0 &+ $1.totalBytes }
+        let done = active.reduce(Int64(0)) { $0 &+ $1.transferredBytes }
+        return total > 0 ? Double(done) / Double(total) : 0
+    }
+}
+
 /// Transfer queue panel (bottom drawer): every job with progress, speed and controls, plus aggregate throughput.
 struct TransfersPanel: View {
-    let model: TransfersModel
+    let models: [TransfersModel]
     let onClose: () -> Void
 
     var body: some View {
+        let summary = TransferSummary(models: models)
+        let jobs = summary.jobs
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Label("Transfers", systemImage: "arrow.up.arrow.down.circle.fill")
                     .font(.headline)
                     .foregroundStyle(Theme.accent)
-                if model.activeCount > 0 {
-                    Badge(text: "\(model.activeCount) active", color: Theme.accent)
-                    Text(SizeFormat.rate(model.snapshot.totalBytesPerSecond))
+                if summary.activeCount > 0 {
+                    Badge(text: "\(summary.activeCount) active", color: Theme.accent)
+                    Text(SizeFormat.rate(summary.bytesPerSecond))
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
                 }
                 Spacer()
-                Button("Clear Finished") { model.clearFinished() }
-                    .disabled(!model.jobs.contains { $0.status == .completed || $0.status == .cancelled })
+                Button("Clear Finished") { for model in models { model.clearFinished() } }
+                    .disabled(!jobs.contains { $0.job.status == .completed || $0.job.status == .cancelled })
                 Button(action: onClose) { Image(systemName: "chevron.down") }
                     .buttonStyle(.borderless)
                     .help("Hide transfers")
@@ -31,13 +55,13 @@ struct TransfersPanel: View {
             .padding(.vertical, 8)
             .background(.bar)
             Divider()
-            if model.jobs.isEmpty {
+            if jobs.isEmpty {
                 ContentUnavailableView("No Transfers", systemImage: "arrow.up.arrow.down",
                                        description: Text("Uploads, downloads, copies and deletions appear here."))
                     .frame(maxHeight: .infinity)
             } else {
                 List {
-                    ForEach(model.jobs.reversed()) { job in
+                    ForEach(jobs, id: \.job.id) { job, model in
                         TransferRow(job: job, model: model)
                             .listRowSeparator(.visible)
                     }
@@ -147,13 +171,14 @@ private struct TransferRow: View {
 
 /// Toolbar button showing transfer activity.
 struct TransfersToolbarButton: View {
-    let model: TransfersModel
+    let models: [TransfersModel]
     let action: () -> Void
 
     var body: some View {
+        let summary = TransferSummary(models: models)
         Button(action: action) {
             ZStack {
-                if let fraction = model.overallFraction {
+                if let fraction = summary.fraction {
                     Circle().stroke(.quaternary, lineWidth: 2.5)
                     Circle()
                         .trim(from: 0, to: max(0.03, fraction))
@@ -166,6 +191,6 @@ struct TransfersToolbarButton: View {
             }
             .frame(width: 18, height: 18)
         }
-        .help(model.activeCount > 0 ? "\(model.activeCount) transfers · \(SizeFormat.rate(model.snapshot.totalBytesPerSecond))" : "Transfers")
+        .help(summary.activeCount > 0 ? "\(summary.activeCount) transfers · \(SizeFormat.rate(summary.bytesPerSecond))" : "Transfers")
     }
 }

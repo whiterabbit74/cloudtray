@@ -274,9 +274,4 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
         take(\.mcpAccess)
         return result
     }
-
-    public static func recents(_ accounts: [StorageAccount]) -> [StorageAccount] {
-        accounts.filter { $0.lastConnectedAt != nil }
-            .sorted { ($0.lastConnectedAt ?? .distantPast) > ($1.lastConnectedAt ?? .distantPast) }
-    }
 }

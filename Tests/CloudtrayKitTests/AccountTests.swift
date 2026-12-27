@@ -91,16 +91,6 @@ struct AccountTests {
         #expect(throws: (any Error).self) { try AccountRepository(directory: directory, secrets: InMemorySecretStore()).load() }
     }
 
-    @Test("recents are ordered by last use")
-    func recents() {
-        var older = StorageAccount(kind: .minio, name: "a")
-        older.lastConnectedAt = Date(timeIntervalSince1970: 100)
-        var newer = StorageAccount(kind: .minio, name: "b")
-        newer.lastConnectedAt = Date(timeIntervalSince1970: 200)
-        let never = StorageAccount(kind: .minio, name: "c")
-        #expect(StorageAccount.recents([older, never, newer]).map(\.name) == ["b", "a"])
-    }
-
     @Test("decoding tolerates missing optional fields from older versions")
     func backwardCompatibleDecoding() throws {
         let json = #"[{"id":"7C9E6679-7425-40DE-944B-E07FC1F90AE7","name":"Old","kind":"minio","endpoint":"http://127.0.0.1:9000","region":"us-east-1","accessKeyID":"ak"}]"#

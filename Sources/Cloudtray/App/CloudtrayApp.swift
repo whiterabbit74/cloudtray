@@ -84,91 +84,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// Per-window root: account manager, progress, or workspace.
+/// Per-window root: owns the window's state and connects what the window was opened for.
 struct RootView: View {
     static let windowGroupID = "main"
 
-    /// Set when the window was opened for an account (Open in New Window, New Window with This Connection).
+    /// Set when the window was opened for a storage (Open in New Window).
     let request: WindowRequest?
-    @State private var session = WindowSession(handoff: AppServices.shared.windowHandoff)
+    @State private var session = WindowSession(store: AppServices.shared.accounts, handoff: AppServices.shared.windowHandoff)
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
-    private let store = AppServices.shared.accounts
 
     var body: some View {
-        Group {
-            switch session.phase {
-            case .accounts:
-                AccountsView(session: session, store: store)
-                    .transition(.opacity)
-            case let .connecting(name):
-                ConnectingView(name: name) { session.cancelConnecting() }
-                    .transition(.opacity)
-            case let .connected(workspace):
-                WorkspaceView(workspace: workspace, session: session)
-                    .transition(.opacity)
+        WindowView(session: session)
+            .sheet(item: $session.connectionTransfer) { request in
+                switch request {
+                case .export: ExportConnectionsSheet(store: session.store)
+                case let .import(url): ImportConnectionsSheet(store: session.store, url: url)
+                }
             }
-        }
-        .animation(.easeInOut(duration: 0.2), value: phaseKey)
-        .sheet(item: $session.connectionTransfer) { request in
-            switch request {
-            case .export: ExportConnectionsSheet(store: store)
-            case let .import(url): ImportConnectionsSheet(store: store, url: url)
+            .focusedSceneValue(\.windowSession, session)
+            .navigationTitle(windowTitle)
+            .presentsSoftwareUpdates()
+            .background(WindowReader { window in
+                WindowKeeper.attach(to: window, hasActiveTransfers: { session.hasActiveTransfers() }, onClose: { session.disconnectAll() })
+            })
+            .task {
+                if let request, session.connect(request) { return }
+                // A window without a request, or one macOS restored (its request has no handoff): launch arguments apply to
+                // the first such window only; later ones start at the home screen.
+                guard LaunchArguments.consume(into: session, openWindow: { openWindow(id: Self.windowGroupID, value: $0) }) else { return }
+                if let pane = LaunchArguments.value("--open-settings") {
+                    SettingsDeepLink.pane = pane
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    openSettings()
+                }
             }
-        }
-        .focusedSceneValue(\.windowSession, session)
-        .navigationTitle(windowTitle)
-        .presentsSoftwareUpdates()
-        .background(WindowReader { window in
-            WindowKeeper.attach(to: window, hasActiveTransfers: { (session.workspace?.transfers.activeCount ?? 0) > 0 },
-                                onClose: { session.disconnect() })
-        })
-        .task {
-            if let request, session.connect(request, store: store) { return }
-            // A window without a request, or one macOS restored (its request has no handoff): launch arguments apply to
-            // the first such window only; later ones start at the account screen.
-            guard LaunchArguments.consume(into: session, store: store, openWindow: { openWindow(id: Self.windowGroupID, value: $0) }) else { return }
-            if let pane = LaunchArguments.value("--open-settings") {
-                SettingsDeepLink.pane = pane
-                try? await Task.sleep(nanoseconds: 800_000_000)
-                openSettings()
-            }
-        }
-    }
-
-    private var phaseKey: Int {
-        switch session.phase {
-        case .accounts: 0
-        case .connecting: 1
-        case .connected: 2
-        }
     }
 
     private var windowTitle: String {
-        switch session.phase {
-        case .accounts: "Cloudtray — Accounts"
-        case let .connecting(name): "Connecting to \(name)"
-        case let .connected(workspace): workspace.browser.map { "\($0.bucket)/\($0.prefix)" } ?? workspace.account.displayName
+        switch session.place {
+        case .home: "Cloudtray"
+        case let .storage(id): session.account(id: id)?.displayName ?? "Cloudtray"
+        case let .folder(id, bucket, prefix):
+            prefix.isEmpty ? (session.workspaces[id]?.onlyBucket == nil ? bucket : session.account(id: id)?.displayName ?? bucket) : ObjectPath.lastComponent(of: prefix)
         }
-    }
-}
-
-/// Full-window progress while an account is being opened.
-struct ConnectingView: View {
-    let name: String
-    let onCancel: () -> Void
-
-    var body: some View {
-        VStack(spacing: 18) {
-            AppLogo(size: 64).symbolEffect(.pulse)
-            Text("Connecting to \(name)").font(.title2.weight(.semibold))
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Listing buckets…").foregroundStyle(.secondary)
-            }
-            Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -207,9 +166,10 @@ enum LaunchArguments {
 
     /// Applies the launch arguments to the first window that asks; returns `false` for every later window.
     /// - Parameter openWindow: opens another window for `--duplicate-window`.
-    static func consume(into session: WindowSession, store: AccountStore, openWindow: @escaping @MainActor (WindowRequest) -> Void) -> Bool {
+    static func consume(into session: WindowSession, openWindow: @escaping @MainActor (WindowRequest) -> Void) -> Bool {
         guard !consumed else { return false }
         consumed = true
+        let store = session.store
         if has("--demo-accounts") { seedDemoAccounts(store) }
         if has("--export-connections") { session.connectionTransfer = .export }
         if let path = value("--import-connections") { session.connectionTransfer = .import(URL(fileURLWithPath: path)) }
@@ -232,16 +192,22 @@ enum LaunchArguments {
             account = ephemeral
             credentials = SigningCredentials(accessKeyID: ephemeral.accessKeyID, secretAccessKey: value("--secret-key") ?? "")
         }
+        if let kind = value("--new-account") {
+            session.sheet = .account(AccountDraft(account: nil, store: store, kind: AccountKind(rawValue: kind) ?? .amazonS3))
+        }
         guard let account else { return true }
-        session.connect(account: account, store: store, overrideCredentials: credentials) { [weak session] workspace in
-            if has("--duplicate-window"), let request = session?.duplicateRequest() { openWindow(request) }
-            Task { @MainActor in await applyDeepLink(to: workspace) }
+        Task {
+            let workspace = await session.connect(account, credentials: credentials)
+            session.go(to: .storage(account.id))
+            guard let workspace else { return }
+            if has("--duplicate-window"), let request = session.windowRequest(for: account.id) { openWindow(request) }
+            await applyDeepLink(to: workspace, in: session)
         }
         return true
     }
 
-    private static func applyDeepLink(to workspace: WorkspaceModel) async {
-        if has("--hide-inspector") { workspace.showInspector = false }
+    private static func applyDeepLink(to workspace: WorkspaceModel, in session: WindowSession) async {
+        if has("--hide-inspector") { session.showInspector = false }
         if let bucket = value("--bucket") ?? (workspace.account.defaultBucket.isEmpty ? nil : workspace.account.defaultBucket) {
             workspace.open(bucket: bucket, prefix: value("--prefix") ?? "")
         }
@@ -273,15 +239,15 @@ enum LaunchArguments {
             if has("--show-in-folder"), let row = browser.selectedRows.first { browser.showInEnclosingFolder(row) }
         }
         if let raw = value("--settings") {
-            workspace.settingsBucket = browser.bucket
             SettingsDeepLink.tab = BucketSettingsView.Tab.allCases.first { $0.rawValue.lowercased().hasPrefix(raw.lowercased()) }
                 ?? (raw.lowercased() == "uploads" ? .uploads : .versioning)
+            session.sheet = .bucketSettings(workspace, browser.bucket)
         }
         if let path = value("--upload") {
             browser.upload([URL(fileURLWithPath: path)])
-            workspace.showTransfers = true
+            session.showTransfers = true
         }
-        if has("--transfers") { workspace.showTransfers = true }
+        if has("--transfers") { session.showTransfers = true }
     }
 
     private static func waitUntil(timeout: TimeInterval = 60, _ condition: @MainActor () -> Bool) async {
@@ -351,7 +317,8 @@ enum SnapshotTool {
             if let window = chosen, let data = render(window) {
                 try? data.write(to: URL(fileURLWithPath: path))
             }
-            if quit { NSApp.terminate(nil) }
+            // Not from inside this block: quitting may wait for tasks that need the main queue.
+            if quit { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
         }
     }
 
@@ -549,25 +516,27 @@ struct AppCommands: Commands {
     /// moved to the enclosing folder, ⌘⌫ asked to delete the selected object).
     private var isModalOpen: Bool {
         guard let session else { return false }
-        if session.connectionTransfer != nil { return true }
-        guard let workspace = session.workspace else { return false }
-        if workspace.isCreatingBucket || workspace.settingsBucket != nil { return true }
-        guard let browser = workspace.browser else { return false }
+        if session.connectionTransfer != nil || session.sheet != nil { return true }
+        guard let browser = session.browser else { return false }
         return browser.sheet != nil || browser.pendingDelete != nil || browser.pendingUploadConflict != nil
     }
 
-    private var workspace: WorkspaceModel? { isModalOpen ? nil : session?.workspace }
-    private var browser: BrowserModel? { isModalOpen ? nil : session?.workspace?.browser }
+    /// The window, unless a sheet is open in it.
+    private var window: WindowSession? { isModalOpen ? nil : session }
+    private var workspace: WorkspaceModel? { window?.workspace }
+    private var browser: BrowserModel? { window?.browser }
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
-            // File ▸ New Window (⌘N) comes from the window group and opens the account screen.
-            // ⇧⌘N is New Folder, so duplicating the connection uses ⌥⌘N.
-            Button("New Window with This Connection") {
-                if let request = session?.duplicateRequest() { openWindow(id: RootView.windowGroupID, value: request) }
+            // File ▸ New Window (⌘N) comes from the window group and opens the home screen.
+            // ⇧⌘N is New Folder, so a second window for the storage uses ⌥⌘N.
+            Button("New Window with This Storage") {
+                if let id = window?.place.accountID, let request = session?.windowRequest(for: id) { openWindow(id: RootView.windowGroupID, value: request) }
             }
             .keyboardShortcut("n", modifiers: [.command, .option])
             .disabled(workspace == nil)
+            Button("Add Storage…") { if let window { window.sheet = .account(AccountDraft(account: nil, store: window.store)) } }
+                .disabled(window == nil)
             Divider()
             Button("Export Connections…") { session?.connectionTransfer = .export }
                 .disabled(session == nil || isModalOpen || AppServices.shared.accounts.accounts.isEmpty)
@@ -575,11 +544,11 @@ struct AppCommands: Commands {
                 if let request = ConnectionTransferRequest.chooseImportFile() { session?.connectionTransfer = request }
             }
             .disabled(session == nil || isModalOpen)
+            Button("Import from CLI Config…") { window?.sheet = .importCredentials }
+                .disabled(window == nil)
             Divider()
             Button("Disconnect") {
-                if let session, LiveTransfers.confirmInterrupting(session.workspace.map { [$0.transfers] } ?? [], action: "Disconnect") {
-                    session.disconnect()
-                }
+                if let window, let id = window.place.accountID, window.confirmDisconnect(id, action: "Disconnect") { window.disconnect(id) }
             }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(workspace == nil)
@@ -594,15 +563,18 @@ struct AppCommands: Commands {
             Divider()
         }
         CommandMenu("Go") {
-            Button("Back") { browser?.goBack() }
+            Button("Back") { window?.goBack() }
                 .keyboardShortcut("[", modifiers: .command)
-                .disabled(!(browser?.canGoBack ?? false))
-            Button("Forward") { browser?.goForward() }
+                .disabled(window?.history.canGoBack != true)
+            Button("Forward") { window?.goForward() }
                 .keyboardShortcut("]", modifiers: .command)
-                .disabled(!(browser?.canGoForward ?? false))
-            Button("Enclosing Folder") { browser?.goUp() }
+                .disabled(window?.history.canGoForward != true)
+            Button("Enclosing Folder") { window?.goUp() }
                 .keyboardShortcut(.upArrow, modifiers: .command)
-                .disabled(!(browser?.canGoUp ?? false))
+                .disabled(window?.enclosingPlace == nil)
+            Button("All Storages") { window?.go(to: .home) }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+                .disabled(window == nil || window?.place == .home)
             Divider()
             Button("Refresh") { browser?.reload() }
                 .keyboardShortcut("r", modifiers: .command)
@@ -630,13 +602,13 @@ struct AppCommands: Commands {
             Button("Show Versions") { browser?.setMode(browser?.mode == .versions ? .objects : .versions) }
                 .keyboardShortcut("v", modifiers: [.command, .option])
                 .disabled(browser == nil || workspace?.capabilities.supports(.versions) != true)
-            Button("Inspector") { workspace?.showInspector.toggle() }
+            Button("Inspector") { window?.showInspector.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
-                .disabled(workspace == nil)
-            Button("Transfers") { workspace?.showTransfers.toggle() }
+                .disabled(browser == nil)
+            Button("Transfers") { window?.showTransfers.toggle() }
                 .keyboardShortcut("t", modifiers: [.command, .option])
-                .disabled(workspace == nil)
-            Button("Bucket Settings…") { if let bucket = browser?.bucket { workspace?.settingsBucket = bucket } }
+                .disabled(window == nil)
+            Button("Bucket Settings…") { if let workspace, let bucket = browser?.bucket { window?.sheet = .bucketSettings(workspace, bucket) } }
                 .keyboardShortcut(",", modifiers: [.command, .option])
                 .disabled(browser == nil || workspace?.capabilities.supports(.bucketSettings) != true)
         }

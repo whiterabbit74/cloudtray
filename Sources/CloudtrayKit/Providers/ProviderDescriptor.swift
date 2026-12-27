@@ -16,6 +16,8 @@ public struct ProviderDescriptor: Sendable {
     public var displayName: String
     public var symbolName: String
     public var signIn: SignIn
+    /// The service tells how much space is used (`ObjectStorage.usage`), so the home screen may ask for it.
+    public var reportsUsage = false
     /// Saves the account's session token when the service replaces it.
     public typealias SaveToken = @Sendable (String) -> Void
     /// Builds the client. Called for every connection, so it must not do any I/O.
@@ -32,12 +34,14 @@ public struct ProviderDescriptor: Sendable {
     /// A service that is signed in to on its website.
     static func drive(_ displayName: String, symbolName: String, _ service: OAuthService,
                       make: @escaping @Sendable (OAuthClient, OAuthTokens, @escaping @Sendable (OAuthTokens) -> Void) -> any ObjectStorage) -> ProviderDescriptor {
-        ProviderDescriptor(displayName: displayName, symbolName: symbolName, signIn: .oauth(service)) { _, credentials, saveToken in
+        var descriptor = ProviderDescriptor(displayName: displayName, symbolName: symbolName, signIn: .oauth(service)) { _, credentials, saveToken in
             guard let tokens = credentials.sessionToken.flatMap(OAuthTokens.init(storedValue:)) else {
                 throw StorageError(kind: .invalidRequest, code: "SignInExpired", message: "Open the account's settings and sign in.")
             }
             return make(OAuthClient(id: credentials.accessKeyID, secret: credentials.secretAccessKey), tokens) { saveToken($0.storedValue) }
         }
+        descriptor.reportsUsage = true
+        return descriptor
     }
 }
 

@@ -37,15 +37,6 @@ final class TransfersModel {
     var activeCount: Int { snapshot.jobs.filter { !$0.status.isFinished && $0.status != .paused }.count }
     var hasJobs: Bool { !snapshot.jobs.isEmpty }
 
-    /// Overall progress of unfinished jobs (nil when idle).
-    var overallFraction: Double? {
-        let active = snapshot.jobs.filter { $0.status == .running || $0.status == .queued }
-        guard !active.isEmpty else { return nil }
-        let total = active.reduce(Int64(0)) { $0 &+ $1.totalBytes }
-        let done = active.reduce(Int64(0)) { $0 &+ $1.transferredBytes }
-        return total > 0 ? Double(done) / Double(total) : 0
-    }
-
     @discardableResult
     func enqueue(title: String, subtitle: String, direction: TransferDirection, items: [TransferItem]) async -> UUID {
         let id = await queue.enqueue(title: title, subtitle: subtitle, direction: direction, items: items)

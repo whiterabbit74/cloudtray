@@ -7,10 +7,11 @@ import SwiftUI
 struct BrowserView: View {
     @Bindable var model: BrowserModel
     let workspace: WorkspaceModel
+    let session: WindowSession
 
     var body: some View {
         VStack(spacing: 0) {
-            PathBar(model: model, workspace: workspace)
+            PathBar(model: model, workspace: workspace, session: session)
             Divider()
             ZStack {
                 if model.isColumnView {
@@ -25,7 +26,7 @@ struct BrowserView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
-            StatusBar(model: model)
+            StatusBar(model: model, usage: AppServices.shared.usage.usage(of: model.bucket, in: workspace.account.id))
         }
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
@@ -152,34 +153,12 @@ struct BrowserView: View {
 private struct PathBar: View {
     @Bindable var model: BrowserModel
     let workspace: WorkspaceModel
+    let session: WindowSession
 
     var body: some View {
         HStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    crumb(title: model.bucket, prefix: "", systemImage: "shippingbox.fill", isLast: model.breadcrumbs.isEmpty)
-                    ForEach(Array(model.breadcrumbs.enumerated()), id: \.offset) { index, crumb in
-                        Image(systemName: "chevron.compact.right").foregroundStyle(.tertiary).font(.system(size: 13))
-                        self.crumb(title: crumb.title.isEmpty ? "(empty)" : crumb.title, prefix: crumb.prefix, systemImage: nil,
-                                   isLast: index == model.breadcrumbs.count - 1)
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 6) {
-                Image(systemName: "line.3.horizontal.decrease.circle").foregroundStyle(.secondary)
-                TextField("Filter by prefix", text: $model.filterText)
-                    .textFieldStyle(.plain)
-                    .frame(width: 170)
-                if !model.filterText.isEmpty {
-                    Button { model.filterText = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7))
+            PlaceCrumbs(session: session)
+            FilterField(prompt: "Filter by prefix", text: $model.filterText)
             .help(model.mode == .allFiles ? "Shows files whose path below this folder starts with this text, e.g. 2024/06 (server-side)"
                 : "Shows keys starting with this text in the current folder (server-side)")
             if model.isColumnView {
@@ -198,29 +177,6 @@ private struct PathBar: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .background(.bar)
-    }
-
-    private func crumb(title: String, prefix: String, systemImage: String?, isLast: Bool) -> some View {
-        Button {
-            model.navigate(to: prefix)
-        } label: {
-            HStack(spacing: 4) {
-                if let systemImage { Image(systemName: systemImage).foregroundStyle(Theme.accent) }
-                Text(title).lineLimit(1)
-            }
-            .font(.callout.weight(isLast ? .semibold : .regular))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(isLast ? AnyShapeStyle(Theme.accent.opacity(0.12)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 5))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .dropDestination(for: URL.self) { urls, _ in
-            guard !model.isReadOnly else { return false }
-            model.upload(urls, into: prefix)
-            return true
-        }
-        .help(prefix.isEmpty ? "\(model.bucket) (bucket root)" : prefix)
     }
 }
 
@@ -255,6 +211,7 @@ private struct SortMenu: View {
 /// Counts, paging state and selection summary.
 private struct StatusBar: View {
     let model: BrowserModel
+    let usage: StorageUsage?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -279,6 +236,10 @@ private struct StatusBar: View {
             Spacer()
             if !model.selection.isEmpty {
                 Text(selectionSummary).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            if let usage {
+                if let fraction = usage.fraction { UsageBar(fraction: fraction).frame(width: 70) }
+                Text(usage.fullDescription).font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             if model.isReadOnly {
                 Badge(text: "Read-only", color: .orange, systemImage: "lock.fill")

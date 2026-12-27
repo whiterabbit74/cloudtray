@@ -27,23 +27,31 @@ struct NavigationAndListingTests {
 
     @Test("history: visit, back, forward; visiting after back drops the forward stack")
     func history() {
-        var history = NavigationHistory(start: BrowserLocation(bucket: "b", prefix: ""))
-        history.visit(BrowserLocation(bucket: "b", prefix: "a/"))
-        history.visit(BrowserLocation(bucket: "b", prefix: "a/b/"))
+        let account = UUID()
+        func place(_ prefix: String) -> StoragePlace { .folder(account, bucket: "b", prefix: prefix) }
+        var history = NavigationHistory(start: place(""))
+        history.visit(place("a/"))
+        history.visit(place("a/b/"))
         #expect(history.canGoBack && !history.canGoForward)
-        #expect(history.goBack()?.prefix == "a/")
-        #expect(history.goBack()?.prefix == "")
+        #expect(history.goBack() == place("a/"))
+        #expect(history.goBack() == place(""))
         #expect(history.goBack() == nil)
-        #expect(history.goForward()?.prefix == "a/")
-        history.visit(BrowserLocation(bucket: "b", prefix: "c/"))
+        #expect(history.goForward() == place("a/"))
+        history.visit(place("c/"))
         #expect(!history.canGoForward)
-        #expect(history.current.prefix == "c/")
-        history.visit(BrowserLocation(bucket: "b", prefix: "c/"))
-        #expect(history.goBack()?.prefix == "a/", "re-visiting the current location is not a new entry")
-        for index in 0..<500 { history.visit(BrowserLocation(bucket: "b", prefix: "p\(index)/")) }
+        #expect(history.current == place("c/"))
+        history.visit(place("c/"))
+        #expect(history.goBack() == place("a/"), "re-visiting the current location is not a new entry")
+        for index in 0..<500 { history.visit(place("p\(index)/")) }
         var steps = 0
         while history.goBack() != nil { steps += 1 }
         #expect(steps <= NavigationHistory.limit)
+        // A storage that leads straight to its only folder is not a stop on the way back.
+        history = NavigationHistory(start: .home)
+        history.visit(.storage(account))
+        history.replaceCurrent(with: place(""))
+        #expect(history.goBack() == .home)
+        #expect(place("a/b/").parent == place("a/") && place("a/").parent == place("") && place("").parent == .storage(account))
     }
 
     @Test("pages merge into rows: folders first, markers for the current prefix hidden, no duplicates")

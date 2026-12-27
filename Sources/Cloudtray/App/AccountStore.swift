@@ -21,14 +21,6 @@ final class AccountStore {
         }
     }
 
-    var favorites: [StorageAccount] { accounts.filter(\.isFavorite).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending } }
-    var recents: [StorageAccount] { Array(StorageAccount.recents(accounts.filter { !$0.isFavorite }).prefix(10)) }
-    var others: [StorageAccount] {
-        let recentIDs = Set(recents.map(\.id))
-        return accounts.filter { !$0.isFavorite && !recentIDs.contains($0.id) }
-            .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
-    }
-
     func account(id: UUID?) -> StorageAccount? {
         guard let id else { return nil }
         return accounts.first { $0.id == id }
@@ -136,6 +128,7 @@ final class AppServices {
     let accounts: AccountStore
     /// Accounts and credentials on their way to windows opened by this process (in memory only).
     let windowHandoff = WindowHandoff<WindowConnection>()
+    let usage: UsageStore
 
     private init() {
         // `--data-dir <path>` isolates accounts (and keeps secrets in memory) for demos and visual checks.
@@ -145,5 +138,6 @@ final class AppServices {
         } else {
             accounts = AccountStore(repository: AccountRepository())
         }
+        usage = UsageStore(directory: accounts.repository.directory)
     }
 }
