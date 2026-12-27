@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Storages are folders.** The home screen shows every storage as a folder, the sidebar has the complete tree, and folders can be viewed as icons.
 - **Drag and drop** between folders, storages and Finder. Nothing is replaced without asking.
 - **Used, free and total space** on the home screen, in the sidebar and in the status bar.
-- **Disks in Finder.** Right-click a storage and choose Show as Disk in Finder.
+- **Disks in Finder.** Right-click a storage and choose Show as Disk in Finder. Every storage has its own entry in Finder's sidebar.
 - Unfinished uploads and downloads survive quitting, crashes and power loss: they continue from the parts already transferred the next time you connect to the account. Paused and failed transfers come back paused. Copies, moves and deletions are not continued.
 - The Dock icon shows how many files are still to be transferred, or **!** when a transfer failed in the background.
 - Quitting or disconnecting during a transfer asks first. The Mac does not go to sleep by itself while files are transferred.

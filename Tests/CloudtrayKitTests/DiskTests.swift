@@ -41,6 +41,19 @@ struct DiskTests {
         var keys: [String] { storage.state.withLock { $0.buckets["b"]?.keys.sorted() ?? [] } }
     }
 
+    /// macOS cuts longer addresses, and Finder then does not show the disk.
+    @Test func addressesFitWhateverTheName() {
+        #expect(DiskMount.names(for: "Google Drive").folder == "Google Drive")
+        #expect(DiskMount.names(for: "Яндекс Диск").folder == "Yandeks Disk")
+        for name in ["", "...", "Google Drive", "Яндекс Диск", "a/b:c", "数据备份", "🗂️", String(repeating: "Очень длинное имя ", count: 9), String(repeating: "x", count: 200)] {
+            let (host, folder) = DiskMount.names(for: name)
+            var address = URLComponents()
+            (address.scheme, address.host, address.port, address.path) = ("http", host, 65535, "/cloudtray-disk/\(folder)/")
+            #expect((address.string ?? "").utf8.count <= DiskMount.longestAddress, "\(name)")
+            #expect(!folder.isEmpty)
+        }
+    }
+
     @Test func nobodyElseGetsIn() async throws {
         let disk = try await Disk()
         defer { disk.server.stop() }
