@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-26
+
+The first release of Cloudtray, a fork of CcinnBucket.
+
 ### Added
 
 - **Google Drive, Yandex.Disk and SFTP servers** next to S3 and OSS.
@@ -27,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - An upload could replace an existing object without asking when the check for it failed.
 - Downloading, deleting, copying or moving a folder failed when its listing fit on one page.
+- The path showed only a part of the current folder's name when it did not fit.
 
 ## [1.4.0] - 2026-11-29
 

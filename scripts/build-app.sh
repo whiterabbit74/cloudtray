@@ -78,7 +78,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign "$SIGN_IDENTITY" "$APP"
+# CLOUDTRAY_NOTARIZE: what Apple requires for notarization (hardened runtime and a trusted timestamp).
+codesign --force ${CLOUDTRAY_NOTARIZE:+--options runtime --timestamp} --sign "$SIGN_IDENTITY" "$APP"
 echo "Built $APP"
 
 if [[ "$INSTALL" == true ]]; then

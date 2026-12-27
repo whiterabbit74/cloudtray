@@ -82,10 +82,6 @@ Dependencies only point downwards; lower modules must not import higher ones.
 - **Secrets** must never appear in logs, errors, audit records or files other than the Keychain.
 - Keep pull requests focused, and update `CHANGELOG.md` under *Unreleased*.
 
-## Commit messages
-
-We use [Conventional Commits](https://www.conventionalcommits.org/): `feat(scope): …`, `fix(scope): …`, `docs: …`, `test: …`, `refactor: …`, `chore: …`.
-
 ## Pull requests
 
 1. Fork the repository and create a branch from `main`.
