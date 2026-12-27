@@ -136,6 +136,10 @@ struct GoogleDriveTests {
         }
         await #expect(performing: { try await move("from/a", "to/a") }, throws: isCode("AlreadyExists"))
         await #expect(throws: StorageError.self) { try await move("from/", "from/inside/") }
+        // A copy replaces, and the old file can be restored from the trash.
+        _ = try await storage.copyObject(CopyObjectRequest(sourceBucket: bucket, sourceKey: "from/a", destinationBucket: bucket, destinationKey: "to/a"))
+        #expect(drive.item("2")?.isTrashed == true && drive.item("1")?.isTrashed == false)
+        #expect(drive.items(named: "a").filter { $0.parent == "t" && !$0.isTrashed }.count == 1)
         try await move("from/a", "to/b")
         #expect(drive.item("1")?.name == "b" && drive.item("1")?.parent == "t")
         try await move("from/Plan.docx", "from/New.docx")

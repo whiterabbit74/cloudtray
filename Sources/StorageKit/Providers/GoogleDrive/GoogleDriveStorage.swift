@@ -494,15 +494,14 @@ public actor GoogleDriveStorage: ObjectStorage {
 
     // MARK: Moving, copying, deleting
 
-    /// Checks that nothing is in the way and returns the destination's folder id and component.
-    private func destination(_ request: CopyObjectRequest, source: GoogleDriveAPI.File) async throws -> (parent: String, component: String) {
+    /// The destination's folder id and component, and the item of that name that is there already.
+    private func destination(_ request: CopyObjectRequest, source: GoogleDriveAPI.File) async throws
+        -> (parent: String, component: String, other: GoogleDriveAPI.File?) {
         let (folder, component) = DrivePath.split(request.destinationKey)
         guard !component.isEmpty else { throw StorageError.invalidRequest("The destination needs a name.") }
         let parent = try await ensureFolder(request.destinationBucket, folder)
-        if let other = try await child(of: parent, component, isFolder: source.isFolder), other.id != source.id {
-            throw StorageError(kind: .service, code: "AlreadyExists", message: "“\(component)” already exists in the destination folder.", statusCode: 409)
-        }
-        return (parent, component)
+        let other = try await child(of: parent, component, isFolder: source.isFolder)
+        return (parent, component, other?.id == source.id ? nil : other)
     }
 
     public func moveObject(_ request: CopyObjectRequest) async throws {
@@ -511,7 +510,10 @@ public actor GoogleDriveStorage: ObjectStorage {
            request.destinationKey.hasPrefix(request.sourceKey) {
             throw StorageError.invalidRequest("A folder cannot be moved into itself.")
         }
-        let (parent, component) = try await destination(request, source: source)
+        let (parent, component, other) = try await destination(request, source: source)
+        guard other == nil else {
+            throw StorageError(kind: .service, code: "AlreadyExists", message: "“\(component)” already exists in the destination folder.", statusCode: 409)
+        }
         let isSameFolder = source.parents?.contains(parent) == true
         try await api.update(id: source.id, ["name": Self.newName(component, for: source)], addParent: isSameFolder ? nil : parent,
                              removeParents: isSameFolder ? [] : source.parents ?? [])
@@ -527,8 +529,10 @@ public actor GoogleDriveStorage: ObjectStorage {
             return PutResult()
         }
         let source = try await existing(request.sourceBucket, request.sourceKey)
-        let (parent, component) = try await destination(request, source: source)
+        let (parent, component, replaced) = try await destination(request, source: source)
         let copy = try await api.copy(id: source.id, ["name": Self.newName(component, for: source), "parents": [parent]])
+        // Names are not unique on Drive, so the old file goes only once the new one is there.
+        if let replaced { try await api.update(id: replaced.id, ["trashed": true]) }
         return PutResult(eTag: copy.eTag)
     }
 

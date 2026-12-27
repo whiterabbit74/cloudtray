@@ -111,6 +111,7 @@ public protocol ObjectStorage: Sendable {
     func deleteObject(bucket: String, key: String, versionID: String?) async throws
     /// Deletes up to 1,000 objects in one request; keys that cannot be expressed in XML are deleted individually.
     func deleteObjects(bucket: String, objects: [ObjectReference]) async throws -> DeleteResult
+    /// Replaces a file at the destination, but never a folder.
     func copyObject(_ request: CopyObjectRequest) async throws -> PutResult
     /// Moves or renames an item in place (`.nativeFolders`); never replaces an existing destination.
     func moveObject(_ request: CopyObjectRequest) async throws

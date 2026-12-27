@@ -103,7 +103,7 @@ private final class FakeYandexDisk: Sendable {
                 return Self.json(["href": "https://downloader.disk.yandex.ru/?from=\(path)"])
             case ("POST", "/resources/move"), ("POST", "/resources/copy"):
                 let from = key("from")
-                guard state.items[path] == nil, parentExists(path) else { return conflict }
+                guard state.items[path] == nil || query["overwrite"] == "true", parentExists(path) else { return conflict }
                 for (old, data) in state.items where old == from || old.hasPrefix(from + "/") {
                     state.items.updateValue(data, forKey: path + old.dropFirst(from.count))
                     if request.url.path.hasSuffix("move") { state.items.removeValue(forKey: old) }
@@ -189,6 +189,8 @@ struct YandexDiskTests {
         try await move("a/", "new/place/")
         #expect(disk.text("new/place/1") == "one" && disk.text("b/1") == "other")
         #expect(disk.state.withLock { $0.polls } == 3)
+        _ = try await storage.copyObject(CopyObjectRequest(sourceBucket: bucket, sourceKey: "new/place/1", destinationBucket: bucket, destinationKey: "b/1"))
+        #expect(disk.text("b/1") == "one" && disk.text("new/place/1") == "one")
         // A key without the slash means a file, so the folder stays.
         try await storage.deleteObject(bucket: bucket, key: "b", versionID: nil)
         #expect(disk.paths.contains("b"))

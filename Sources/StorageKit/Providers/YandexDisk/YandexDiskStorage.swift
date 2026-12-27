@@ -340,11 +340,14 @@ public actor YandexDiskStorage: ObjectStorage {
             try await ensureFolder(request.destinationKey)
             return PutResult()
         }
-        try await transfer("/resources/copy", request)
+        // Replacing is allowed for files only: a folder in the way would be lost with everything in it.
+        let replaced = try await anything(at: request.destinationKey)
+        guard replaced?.isFolder != true else { throw Self.alreadyExists(request.destinationKey) }
+        try await transfer("/resources/copy", request, overwrites: replaced != nil)
         return PutResult(eTag: try await find(request.destinationKey)?.eTag)
     }
 
-    private func transfer(_ path: String, _ request: CopyObjectRequest) async throws {
+    private func transfer(_ path: String, _ request: CopyObjectRequest, overwrites: Bool = false) async throws {
         guard !DrivePath.split(request.sourceKey).component.isEmpty, !DrivePath.split(request.destinationKey).component.isEmpty else {
             throw StorageError.invalidRequest("The disk itself cannot be moved.")
         }
@@ -354,7 +357,7 @@ public actor YandexDiskStorage: ObjectStorage {
         }
         _ = try await existing(request.sourceKey)
         let send = try Self.request("POST", path, [QueryParameter("from", Self.path(request.sourceKey)), QueryParameter("path", Self.path(request.destinationKey)),
-                                                   QueryParameter("overwrite", "false")], isIdempotent: false)
+                                                   QueryParameter("overwrite", String(overwrites))], isIdempotent: false)
         do {
             try await finish(try await http.send(send))
         } catch let error as StorageError where error.statusCode == 409 {
