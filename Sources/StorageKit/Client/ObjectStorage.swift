@@ -22,6 +22,8 @@ public struct StorageFeatures: OptionSet, Sendable, Hashable {
     public static let trash = StorageFeatures(rawValue: 1 << 6)
     /// Items have a page on the service's website (`webURL`).
     public static let webLinks = StorageFeatures(rawValue: 1 << 7)
+    /// A file is uploaded in one request, streamed from disk (`putFile`); there are no parts to resume from.
+    public static let wholeFileUploads = StorageFeatures(rawValue: 1 << 8)
 
     /// Object storage as S3 defines it.
     public static let objectStore: StorageFeatures = [.versions, .bucketSettings, .bucketManagement, .presignedLinks, .objectMetadata]
@@ -102,6 +104,8 @@ public protocol ObjectStorage: Sendable {
                         descriptor: Int32, fileOffset: Int64, progress: TransferProgressHandler?) async throws -> ObjectMetadata
     func putObject(bucket: String, key: String, body: Data, options: ObjectWriteOptions,
                    progress: TransferProgressHandler?) async throws -> PutResult
+    /// Uploads a whole local file (`.wholeFileUploads`).
+    func putFile(bucket: String, key: String, file: URL, options: ObjectWriteOptions, progress: TransferProgressHandler?) async throws -> PutResult
     func deleteObject(bucket: String, key: String, versionID: String?) async throws
     /// Deletes up to 1,000 objects in one request; keys that cannot be expressed in XML are deleted individually.
     func deleteObjects(bucket: String, objects: [ObjectReference]) async throws -> DeleteResult
@@ -149,6 +153,9 @@ extension ObjectStorage {
     public func knownRegion(of bucket: String) -> String? { nil }
     public func listObjectVersions(_ request: VersionListRequest) async throws -> VersionPage { throw StorageError.notSupported }
     public func listMultipartUploads(bucket: String, prefix: String, keyMarker: String?, uploadIDMarker: String?) async throws -> MultipartUploadsPage {
+        throw StorageError.notSupported
+    }
+    public func putFile(bucket: String, key: String, file: URL, options: ObjectWriteOptions, progress: TransferProgressHandler?) async throws -> PutResult {
         throw StorageError.notSupported
     }
     public func moveObject(_ request: CopyObjectRequest) async throws { throw StorageError.notSupported }
@@ -207,6 +214,9 @@ public struct ReadOnlyStorage: ObjectStorage {
 
     public func putObject(bucket: String, key: String, body: Data, options: ObjectWriteOptions,
                           progress: TransferProgressHandler?) async throws -> PutResult { throw StorageError.readOnly }
+    public func putFile(bucket: String, key: String, file: URL, options: ObjectWriteOptions, progress: TransferProgressHandler?) async throws -> PutResult {
+        throw StorageError.readOnly
+    }
     public func deleteObject(bucket: String, key: String, versionID: String?) async throws { throw StorageError.readOnly }
     public func deleteObjects(bucket: String, objects: [ObjectReference]) async throws -> DeleteResult { throw StorageError.readOnly }
     public func copyObject(_ request: CopyObjectRequest) async throws -> PutResult { throw StorageError.readOnly }

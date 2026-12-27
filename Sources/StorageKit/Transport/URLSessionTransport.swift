@@ -60,7 +60,9 @@ public final class URLSessionTransport: HTTPTransport {
             urlRequest.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         }
         let task: URLSessionTask
-        if let body = request.body {
+        if let file = request.bodyFile {
+            task = session.uploadTask(with: urlRequest, fromFile: file)
+        } else if let body = request.body {
             task = session.uploadTask(with: urlRequest, from: body)
         } else {
             task = session.dataTask(with: urlRequest)

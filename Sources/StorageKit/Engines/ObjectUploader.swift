@@ -54,6 +54,10 @@ public struct ObjectUploader: Sendable {
     public func upload(file: URL, bucket: String, key: String, options: ObjectWriteOptions, partSize: Int64,
                        checkpoint: UploadCheckpoint? = nil, progress: @escaping TransferProgressHandler,
                        onCheckpoint: @escaping @Sendable (UploadCheckpoint) -> Void) async throws -> PutResult {
+        if storage.capabilities.supports(.wholeFileUploads) {
+            let storage = storage
+            return try await limiter.withSlot { try await storage.putFile(bucket: bucket, key: key, file: file, options: options, progress: progress) }
+        }
         let reader = try LocalFileReader(url: file)
         let plan = PartPlan(totalSize: reader.size, preferredPartSize: partSize)
         guard !plan.exceedsLimits, plan.partSize <= Self.maximumInMemoryPartSize else {

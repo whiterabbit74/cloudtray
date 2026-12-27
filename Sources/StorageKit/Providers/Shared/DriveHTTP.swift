@@ -8,6 +8,8 @@ struct DriveRequest: Sendable {
     var url: URL
     var headers: [HTTPHeader] = []
     var body: Data?
+    /// Streamed from disk instead of `body`.
+    var bodyFile: URL?
     /// Repeating the request cannot do its work twice. Others are repeated only when the service refused them unprocessed.
     var isIdempotent = true
     var sink: ResponseSink = .memory(limit: ResponseSink.defaultMemoryLimit)
@@ -56,7 +58,7 @@ struct DriveHTTP: Sendable {
                 }
                 let response: HTTPResponse
                 do {
-                    response = try await transport.send(HTTPRequest(method: request.method, url: request.url, headers: headers, body: request.body),
+                    response = try await transport.send(HTTPRequest(method: request.method, url: request.url, headers: headers, body: request.body, bodyFile: request.bodyFile),
                                                         sink: request.sink, progress: progress)
                 } catch {
                     rollback()

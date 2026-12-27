@@ -25,6 +25,9 @@ final class FakeTransport: HTTPTransport {
     var requests: [HTTPRequest] { recorded.withLock { $0 } }
 
     func send(_ request: HTTPRequest, sink: ResponseSink, progress: TransferProgressHandler?) async throws -> HTTPResponse {
+        let request = try request.bodyFile.map { file in
+            HTTPRequest(method: request.method, url: request.url, headers: request.headers, body: try Data(contentsOf: file))
+        } ?? request
         let index = recorded.withLock { list -> Int in
             list.append(request)
             return list.count - 1

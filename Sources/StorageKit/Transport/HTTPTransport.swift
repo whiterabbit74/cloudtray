@@ -7,14 +7,17 @@ public struct HTTPRequest: Sendable, Hashable {
     public var url: URL
     public var headers: [HTTPHeader]
     public var body: Data?
+    /// Sent instead of `body`, streamed from disk.
+    public var bodyFile: URL?
     /// Idle timeout: the longest time without any bytes moving.
     public var timeout: TimeInterval
 
-    public init(method: String, url: URL, headers: [HTTPHeader] = [], body: Data? = nil, timeout: TimeInterval = 60) {
+    public init(method: String, url: URL, headers: [HTTPHeader] = [], body: Data? = nil, bodyFile: URL? = nil, timeout: TimeInterval = 60) {
         self.method = method
         self.url = url
         self.headers = headers
         self.body = body
+        self.bodyFile = bodyFile
         self.timeout = timeout
     }
 
