@@ -11,6 +11,8 @@ public struct ProviderDescriptor: Sendable {
         case accessKeys(AccessKeyPreset)
         /// Signing in on the service's website.
         case oauth(OAuthService)
+        /// The user's own server: an address, a user name and a password or key (`ServerLogin`).
+        case server
     }
 
     public var displayName: String

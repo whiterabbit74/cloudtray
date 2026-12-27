@@ -22,7 +22,7 @@ extension ProviderDescriptor {
     static let cloudflareR2 = objectStore("Cloudflare R2", symbolName: "cloud", AccessKeyPreset(
         endpointPlaceholder: "https://<account-id>.r2.cloudflarestorage.com", defaultRegion: "auto", suggestedRegions: ["auto"]))
 
-    static let cephRGW = objectStore("Ceph RGW", symbolName: "server.rack", AccessKeyPreset(endpointPlaceholder: "https://rgw.example.com"))
+    static let cephRGW = objectStore("Ceph RGW", symbolName: "square.stack.3d.up", AccessKeyPreset(endpointPlaceholder: "https://rgw.example.com"))
 
     static let wasabi = objectStore("Wasabi", symbolName: "leaf", AccessKeyPreset(
         endpointPlaceholder: "https://s3.us-east-1.wasabisys.com", defaultEndpoint: "https://s3.us-east-1.wasabisys.com",

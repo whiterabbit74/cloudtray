@@ -224,6 +224,7 @@ public enum ConnectionTransfer {
         compare("custom domain", "\(old.usesCustomDomain)/\(old.customDomainBucket)", "\(new.usesCustomDomain)/\(new.customDomainBucket)", sensitive: true)
         compare("list API", old.listAPIVersion, new.listAPIVersion)
         compare("access key ID", old.accessKeyID, new.accessKeyID, sensitive: true)
+        compare("server sign-in", old.server, new.server, sensitive: true)
         compare("default bucket", old.defaultBucket, new.defaultBucket)
         compare("read-only", old.isReadOnly, new.isReadOnly, sensitive: old.isReadOnly && !new.isReadOnly)
         compare("part size", old.partSizeMiB, new.partSizeMiB)

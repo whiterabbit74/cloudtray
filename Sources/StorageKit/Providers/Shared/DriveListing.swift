@@ -33,6 +33,8 @@ struct DriveItem: Sendable {
     /// Name as a path component (see `DrivePath`).
     var component: String
     var isFolder: Bool
+    /// A folder that is really a link: listing everything below stops here, because links can lead in circles.
+    var isLink = false
     var size: Int64 = 0
     var modified: Date?
     var eTag: String?
@@ -104,7 +106,7 @@ actor DriveListing {
                     if item.isFolder {
                         if isRecursive {
                             page.objects.append(ObjectEntry(key: key + "/", size: 0, lastModified: item.modified))
-                            pending.append(Position(folder: key + "/"))
+                            if !item.isLink { pending.append(Position(folder: key + "/")) }
                         } else {
                             page.commonPrefixes.append(key + "/")
                         }

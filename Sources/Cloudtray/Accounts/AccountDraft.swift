@@ -16,6 +16,16 @@ final class AccountDraft {
         case failed(String)
     }
 
+    /// A server whose key the user has to confirm before anything is sent to it.
+    struct UnconfirmedServer {
+        let keys: [SSHServer.HostKey]
+        /// Another key was trusted before.
+        let isChanged: Bool
+        /// Whom the keys belong to: the address may be edited while the question is shown.
+        let endpoint: String
+        let onSuccess: (() -> Void)?
+    }
+
     let accountID: UUID?
     /// The stored account when the editor opened (for three-way merging on save).
     let base: StorageAccount
@@ -23,6 +33,7 @@ final class AccountDraft {
     var secretAccessKey: String
     var sessionToken: String
     var testState: TestState = .idle
+    var unconfirmedServer: UnconfirmedServer?
     private var testTask: Task<Void, Never>?
     private(set) var isSigningIn = false
     private var signInTask: Task<Void, Never>?
@@ -76,7 +87,7 @@ final class AccountDraft {
         if account.kind.oauth != nil {
             if sessionToken.isEmpty { errors.append("Sign in to connect") }
         } else if secretAccessKey.trimmingCharacters(in: .whitespaces).isEmpty {
-            errors.append("Enter the secret access key")
+            if account.needsSecret { errors.append(account.kind.isServer ? "Enter the password" : "Enter the secret access key") }
         }
         return errors
     }
@@ -85,7 +96,8 @@ final class AccountDraft {
 
     var credentials: SigningCredentials {
         SigningCredentials(accessKeyID: account.accessKeyID.trimmingCharacters(in: .whitespaces),
-                           secretAccessKey: secretAccessKey.trimmingCharacters(in: .whitespacesAndNewlines),
+                           // Spaces around a password can be part of it.
+                           secretAccessKey: secretAccessKey.trimmingCharacters(in: account.kind.isServer ? .newlines : .whitespacesAndNewlines),
                            sessionToken: sessionToken.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
@@ -113,10 +125,26 @@ final class AccountDraft {
         normalized.accessKeyID = account.accessKeyID.trimmingCharacters(in: .whitespaces)
         normalized.defaultBucket = account.defaultBucket.trimmingCharacters(in: .whitespaces)
         normalized.customDomainBucket = account.customDomainBucket.trimmingCharacters(in: .whitespaces)
+        normalized.server.folder = account.server.folder.trimmingCharacters(in: .whitespaces)
         return normalized
     }
 
-    func test() {
+    /// Confirmed keys belong to the address they were seen at.
+    func changeServer(address: String) {
+        guard address != account.endpoint else { return }
+        account.endpoint = address
+        account.server.hostKeys = []
+    }
+
+    /// The passphrase of a key must not reach the server as a password.
+    func changeServerSignIn(usesKey: Bool) {
+        guard usesKey != account.server.usesKey else { return }
+        account.server.usesKey = usesKey
+        secretAccessKey = ""
+    }
+
+    /// - Parameter onSuccess: called when the connection works.
+    func test(onSuccess: (() -> Void)? = nil) {
         testTask?.cancel()
         let account = normalizedAccount()
         let credentials = credentials
@@ -138,11 +166,32 @@ final class AccountDraft {
                 if account.kind.provider == .s3 { message += " · region \(account.region)" }
                 if account.kind.accessKeys != nil, credentials.isTemporary { message += " · temporary credentials" }
                 testState = .succeeded(message)
+                onSuccess?()
+            } catch let error as StorageError where [SSHServer.unknownHostKey, SSHServer.hostKeyChanged].contains(error.code) {
+                await askAboutServer(account, credentials, isChanged: error.code == SSHServer.hostKeyChanged, onSuccess: onSuccess)
             } catch {
                 guard !Task.isCancelled else { return }
                 testState = .failed(describe(error))
             }
         }
+    }
+
+    private func askAboutServer(_ account: StorageAccount, _ credentials: SigningCredentials, isChanged: Bool, onSuccess: (() -> Void)?) async {
+        do {
+            let keys = try await account.sshServer(secret: "")?.fetchHostKeys() ?? []
+            guard !Task.isCancelled else { return }
+            testState = .idle
+            unconfirmedServer = UnconfirmedServer(keys: keys, isChanged: isChanged, endpoint: account.endpoint, onSuccess: onSuccess)
+        } catch {
+            guard !Task.isCancelled else { return }
+            testState = .failed(describe(error))
+        }
+    }
+
+    func trust(_ server: UnconfirmedServer) {
+        guard normalizedAccount().endpoint == server.endpoint else { return }
+        account.server.hostKeys = server.keys.map(\.line)
+        test(onSuccess: server.onSuccess)
     }
 
     /// Signs in on the service's website; the tokens are saved to the Keychain with the account.

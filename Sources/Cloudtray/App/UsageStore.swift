@@ -40,7 +40,7 @@ final class UsageStore {
 
     /// The whole storage: a drive's own figure, or the sum of the buckets counted so far.
     func total(of account: UUID) -> StorageUsage? {
-        guard let usages = entries[account]?.values.map(\.usage), !usages.isEmpty else { return nil }
+        guard let usages = entries[account]?.sorted(by: { $0.key < $1.key }).map(\.value.usage), !usages.isEmpty else { return nil }
         if let limited = usages.first(where: { $0.total != nil }) { return limited }
         return StorageUsage(used: usages.reduce(0) { $0 &+ $1.used }, isPartial: usages.contains(where: \.isPartial))
     }

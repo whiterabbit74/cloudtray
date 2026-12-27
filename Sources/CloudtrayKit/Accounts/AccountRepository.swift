@@ -160,7 +160,7 @@ public final class AccountRepository: Sendable {
         let secret = secretAccessKey(for: account) ?? ""
         let token = sessionToken(for: account)
         // Signing in on the service's website leaves a refresh token; its client secret is optional.
-        guard account.kind.oauth == nil ? !secret.isEmpty : token?.isEmpty == false else { return nil }
+        guard account.kind.oauth == nil ? !secret.isEmpty || !account.needsSecret : token?.isEmpty == false else { return nil }
         return SigningCredentials(accessKeyID: account.accessKeyID.trimmingCharacters(in: .whitespaces), secretAccessKey: secret, sessionToken: token)
     }
 

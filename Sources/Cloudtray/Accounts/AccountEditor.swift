@@ -57,6 +57,7 @@ struct AccountEditorView: View {
                             credentialsSection
                         }
                         if let service = draft.account.kind.oauth { signInSection(service) }
+                        if draft.account.kind.isServer { serverSection }
                         optionsSection
                         aiAccessSection
                     }
@@ -78,6 +79,16 @@ struct AccountEditorView: View {
         }
         .frame(width: 780, height: 680)
         .onDisappear { draft.cancelSignIn() }
+        .confirmationDialog(draft.unconfirmedServer?.isChanged == true ? "The server's key has changed" : "Is this your server?",
+                            isPresented: Binding(get: { draft.unconfirmedServer != nil }, set: { if !$0 { draft.unconfirmedServer = nil } }),
+                            titleVisibility: .visible, presenting: draft.unconfirmedServer) { server in
+            Button(server.isChanged ? "Trust the New Key" : "Trust This Server", role: server.isChanged ? .destructive : nil) { draft.trust(server) }
+            Button("Cancel", role: .cancel) {}
+        } message: { server in
+            Text((server.isChanged ? "It is not the key you trusted before. Continue only if you know that the server was set up anew; otherwise someone may be "
+                    + "intercepting the connection.\n\n" : "You are connecting to \(server.endpoint) for the first time. Compare the fingerprint with the one "
+                    + "the server or its provider shows.\n\n") + server.keys.map { "\($0.type)  \($0.fingerprint)" }.joined(separator: "\n"))
+        }
     }
 
     private var header: some View {
@@ -240,6 +251,47 @@ struct AccountEditorView: View {
     }
 
     @ViewBuilder
+    private var serverSection: some View {
+        Section {
+            TextField("Address", text: Binding(get: { draft.account.endpoint }, set: { draft.changeServer(address: $0) }),
+                      prompt: Text("files.example.com or 192.168.1.10:2222"))
+            TextField("User name", text: $draft.account.accessKeyID, prompt: Text(NSUserName()))
+            Picker("Sign in with", selection: Binding(get: { draft.account.server.usesKey }, set: { draft.changeServerSignIn(usesKey: $0) })) {
+                Text("Password").tag(false)
+                Text("SSH key").tag(true)
+            }
+            if draft.account.server.usesKey {
+                LabeledContent("Key file") {
+                    HStack {
+                        Text(draft.account.server.keyFile.isEmpty ? "From ~/.ssh and the SSH agent" : draft.account.server.keyFile)
+                            .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        if !draft.account.server.keyFile.isEmpty { Button("Clear") { draft.account.server.keyFile = "" } }
+                        Button("Choose…", action: chooseKeyFile)
+                    }
+                }
+            }
+            SecureField(draft.account.server.usesKey ? "Key passphrase" : "Password", text: $draft.secretAccessKey,
+                        prompt: Text(draft.account.server.usesKey ? "only if the key has one" : ""))
+            TextField("Folder", text: $draft.account.server.folder, prompt: Text("optional: show only this folder, e.g. /srv/files"))
+        } header: {
+            Text("Server")
+        } footer: {
+            Text("Any server you can reach with SSH. Settings in ~/.ssh/config apply. The password is stored only in your macOS Keychain.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func chooseKeyFile() {
+        let panel = NSOpenPanel()
+        panel.showsHiddenFiles = true
+        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ssh", isDirectory: true)
+        panel.message = "Choose the private key (the file without .pub)"
+        if panel.runModal() == .OK, let url = panel.url { draft.account.server.keyFile = url.path }
+    }
+
+    @ViewBuilder
     private var optionsSection: some View {
         Section("Options") {
             if draft.account.kind.accessKeys != nil {
@@ -254,8 +306,10 @@ struct AccountEditorView: View {
                     Text("ListObjects (V1, older servers)").tag(ListAPIVersion.v1)
                 }
             }
-            Picker("Multipart part size", selection: $draft.account.partSizeMiB) {
-                ForEach([5, 8, 16, 32, 64, 128, 256], id: \.self) { Text("\($0) MiB").tag($0) }
+            if !draft.account.kind.isServer {
+                Picker("Multipart part size", selection: $draft.account.partSizeMiB) {
+                    ForEach([5, 8, 16, 32, 64, 128, 256], id: \.self) { Text("\($0) MiB").tag($0) }
+                }
             }
         }
     }
@@ -326,7 +380,8 @@ struct AccountEditorView: View {
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(!draft.isValid)
             Button {
-                if let account = save() {
+                whenConfirmed {
+                    guard let account = save() else { return }
                     dismiss()
                     session.go(to: .storage(account.id))
                 }
@@ -340,6 +395,15 @@ struct AccountEditorView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(.bar)
+    }
+
+    /// A new server is tried before it is opened, so its key can be confirmed here.
+    private func whenConfirmed(_ action: @escaping () -> Void) {
+        if draft.account.kind.isServer, draft.account.server.hostKeys.isEmpty {
+            draft.test(onSuccess: action)
+        } else {
+            action()
+        }
     }
 
     private func save() -> StorageAccount? {

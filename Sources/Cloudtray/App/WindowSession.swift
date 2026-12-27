@@ -144,7 +144,7 @@ final class WindowSession {
 
     private func storedCredentials(for account: StorageAccount) -> SigningCredentials? {
         if let credentials = store.repository.credentials(for: account) { return credentials }
-        connectErrors[account.id] = account.kind.oauth == nil ? "No secret access key is stored for “\(account.displayName)”. Edit the storage and enter it."
+        connectErrors[account.id] = account.kind.oauth == nil ? "No \(account.kind.isServer ? "password" : "secret access key") is stored for “\(account.displayName)”. Edit the storage and enter it."
             : "“\(account.displayName)” is not signed in. Edit the storage and sign in."
         return nil
     }

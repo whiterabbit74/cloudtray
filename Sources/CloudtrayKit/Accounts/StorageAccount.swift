@@ -33,6 +33,20 @@ public enum AccountColor: String, Codable, CaseIterable, Identifiable, Sendable 
     public var id: String { rawValue }
 }
 
+/// How an account signs in to a server of one's own. The address is the account's `endpoint`, the user name its
+/// `accessKeyID`, and the password (or the key's passphrase) its secret.
+public struct ServerLogin: Codable, Hashable, Sendable {
+    public var usesKey = false
+    /// Empty: the keys that `ssh` finds by itself.
+    public var keyFile = ""
+    /// The only folder to show; empty for the home folder and the whole server.
+    public var folder = ""
+    /// `known_hosts` lines the user has confirmed.
+    public var hostKeys: [String] = []
+
+    public init() {}
+}
+
 /// Which service an account talks to. Presets only choose sensible defaults; every field stays editable.
 public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case amazonS3
@@ -45,6 +59,7 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case alibabaOSS
     case googleDrive
     case yandexDisk
+    case sftp
 
     public var id: String { rawValue }
 
@@ -60,6 +75,7 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .alibabaOSS: .alibabaOSS
         case .googleDrive: .googleDrive
         case .yandexDisk: .yandexDisk
+        case .sftp: .sftp
         }
     }
 
@@ -74,6 +90,11 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
     /// Set for services that are signed in to on their website.
     public var oauth: OAuthService? {
         if case let .oauth(service) = descriptor.signIn { service } else { nil }
+    }
+
+    /// The user's own server, reached by address and user name.
+    public var isServer: Bool {
+        if case .server = descriptor.signIn { true } else { false }
     }
 
     /// The object-store API the service speaks (`nil` for services with their own API).
@@ -104,6 +125,7 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
     public var defaultBucket: String
     /// Refuse every operation that changes data.
     public var isReadOnly: Bool
+    public var server = ServerLogin()
     public var partSizeMiB: Int
     /// AI access through the MCP server (off unless the user opts in).
     public var mcpAccess: MCPAccess
@@ -136,7 +158,7 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, color, isFavorite, kind, endpoint, region, addressing, ossEndpointKind, ossSignatureVersion, usesCustomDomain,
-             customDomainBucket, listAPIVersion, accessKeyID, defaultBucket, isReadOnly, partSizeMiB, mcpAccess, createdAt, lastConnectedAt
+             customDomainBucket, listAPIVersion, accessKeyID, defaultBucket, isReadOnly, server, partSizeMiB, mcpAccess, createdAt, lastConnectedAt
     }
 
     /// Lenient decoding: fields added in later versions fall back to the preset defaults.
@@ -158,6 +180,7 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
         accessKeyID = try container.decodeIfPresent(String.self, forKey: .accessKeyID) ?? ""
         defaultBucket = try container.decodeIfPresent(String.self, forKey: .defaultBucket) ?? ""
         isReadOnly = try container.decodeIfPresent(Bool.self, forKey: .isReadOnly) ?? false
+        server = (try? container.decodeIfPresent(ServerLogin.self, forKey: .server)) ?? ServerLogin()
         partSizeMiB = try container.decodeIfPresent(Int.self, forKey: .partSizeMiB) ?? Self.defaultPartSizeMiB
         mcpAccess = (try? container.decodeIfPresent(MCPAccess.self, forKey: .mcpAccess)) ?? .disabled
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
@@ -167,6 +190,7 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
     public var displayName: String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty { return trimmed }
+        if kind.isServer, let host = SSHServer.parse(endpoint)?.host { return host }
         guard let preset = kind.accessKeys else { return kind.displayName }
         return preset.requiresEndpoint ? (StorageEndpoint(string: endpoint)?.host ?? kind.displayName) : "\(kind.displayName) · \(region)"
     }
@@ -174,7 +198,7 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
     /// One-line description for lists: endpoint (or region) and access key.
     public var summary: String {
         var parts = [effectiveEndpointDescription]
-        if !accessKeyID.isEmpty { parts.append(Self.mask(accessKeyID)) }
+        if !accessKeyID.isEmpty { parts.append(kind.isServer ? accessKeyID : Self.mask(accessKeyID)) }
         return parts.joined(separator: " · ")
     }
 
@@ -184,6 +208,7 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
 
     /// The endpoint requests go to (before per-bucket region routing), or the service's name when it has only one.
     public var effectiveEndpointDescription: String {
+        if kind.isServer { return endpoint.trimmingCharacters(in: .whitespaces) }
         guard let provider = kind.provider else { return kind.displayName }
         if let parsed = StorageEndpoint(string: endpoint), !endpoint.trimmingCharacters(in: .whitespaces).isEmpty {
             return parsed.description
@@ -202,9 +227,23 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
+    /// Without a secret there is nothing to connect with. Drives need their sign-in instead, and keys may have no passphrase.
+    public var needsSecret: Bool { kind.oauth == nil && !(kind.isServer && server.usesKey) }
+
+    /// The connection of an account on the user's own server; nil while its fields make no sense.
+    public func sshServer(secret: String) -> SSHServer? {
+        SSHServer(address: endpoint, user: accessKeyID.trimmingCharacters(in: .whitespaces),
+                  authentication: server.usesKey ? .key(file: server.keyFile.isEmpty ? nil : server.keyFile) : .password,
+                  secret: secret, hostKeys: server.hostKeys)
+    }
+
     /// Problems that prevent connecting, for inline form validation.
     public var validationErrors: [String] {
         var errors: [String] = []
+        if kind.isServer {
+            if endpoint.trimmingCharacters(in: .whitespaces).isEmpty { return ["Enter the server's address"] }
+            return sshServer(secret: "") == nil ? ["The address or the user name is not valid"] : []
+        }
         guard let preset = kind.accessKeys else {
             return accessKeyID.trimmingCharacters(in: .whitespaces).isEmpty ? ["Enter the OAuth client ID"] : []
         }
@@ -270,6 +309,7 @@ public struct StorageAccount: Codable, Identifiable, Hashable, Sendable {
         take(\.accessKeyID)
         take(\.defaultBucket)
         take(\.isReadOnly)
+        take(\.server)
         take(\.partSizeMiB)
         take(\.mcpAccess)
         return result
