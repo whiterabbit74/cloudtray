@@ -232,12 +232,13 @@ private struct ConnectingView: View {
     }
 }
 
-/// List or columns, like Finder's view buttons (All Files and Versions always use the list).
+/// Icons, list or columns, like Finder's view buttons (All Files and Versions always use the list).
 private struct ViewStylePicker: View {
     let browser: BrowserModel?
 
     var body: some View {
         Picker("View", selection: Binding(get: { browser?.effectiveViewStyle ?? .list }, set: { browser?.setViewStyle($0) })) {
+            Label("as Icons", systemImage: "square.grid.2x2").tag(BrowserViewStyle.icons)
             Label("as List", systemImage: "list.bullet").tag(BrowserViewStyle.list)
             Label("as Columns", systemImage: "rectangle.split.3x1").tag(BrowserViewStyle.columns)
         }
@@ -251,7 +252,7 @@ private struct ViewStylePicker: View {
         switch browser?.mode {
         case .allFiles: "All Files are always shown as a list"
         case .versions: "Versions are always shown as a list"
-        case .objects, nil: "Show items in a list (⌘2) or in columns (⌘3)"
+        case .objects, nil: "Show items as icons (⌘1), in a list (⌘2) or in columns (⌘3)"
         }
     }
 }

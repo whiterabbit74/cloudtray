@@ -557,6 +557,9 @@ struct AppCommands: Commands {
                 .disabled(workspace == nil)
         }
         CommandGroup(before: .toolbar) {
+            Toggle("as Icons", isOn: Binding(get: { browser?.effectiveViewStyle == .icons }, set: { if $0 { browser?.setViewStyle(.icons) } }))
+                .keyboardShortcut("1", modifiers: .command)
+                .disabled(browser == nil || browser?.mode != .objects)
             Toggle("as List", isOn: Binding(get: { browser?.effectiveViewStyle == .list }, set: { if $0 { browser?.setViewStyle(.list) } }))
                 .keyboardShortcut("2", modifiers: .command)
                 .disabled(browser == nil || browser?.mode != .objects)

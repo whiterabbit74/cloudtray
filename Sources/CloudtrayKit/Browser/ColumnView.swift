@@ -1,17 +1,18 @@
 import Foundation
 import StorageKit
 
-/// How the object browser presents a folder: a sortable list, or Finder-style columns for every folder on the path.
+/// How the object browser presents a folder: as icons, in a sortable list, or in Finder-style columns for every folder on the path.
 public enum BrowserViewStyle: String, CaseIterable, Sendable {
+    case icons
     case list
     case columns
 
     /// `UserDefaults` key of the style used when a browser opens.
     public static let defaultsKey = "browserViewStyle"
 
-    /// The remembered style; anything missing or unknown is the list.
+    /// The remembered style; anything missing or unknown is icons, like a new Finder window.
     public static func stored(in defaults: UserDefaults) -> BrowserViewStyle {
-        defaults.string(forKey: defaultsKey).flatMap(BrowserViewStyle.init(rawValue:)) ?? .list
+        defaults.string(forKey: defaultsKey).flatMap(BrowserViewStyle.init(rawValue:)) ?? .icons
     }
 
     public func store(in defaults: UserDefaults) {

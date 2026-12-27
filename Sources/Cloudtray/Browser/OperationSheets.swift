@@ -51,9 +51,11 @@ struct NewFolderSheet: View {
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(create)
             if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
-            Text("Creates a zero-byte “\(name.isEmpty ? "name" : name)/” marker so the folder shows up while it is empty.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if !model.hasNativeFolders {
+                Text("Creates a zero-byte “\(name.isEmpty ? "name" : name)/” marker so the folder shows up while it is empty.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         } buttons: {
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
             Button("Create", action: create).keyboardShortcut(.defaultAction).disabled(name.isEmpty || working)
@@ -85,11 +87,13 @@ struct RenameSheet: View {
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(rename)
             if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
-            Text(row.isFolder ? "Object storage has no real folders: every object under the folder is copied to the new name and then deleted."
-                : "The object is copied server-side to the new key, then the original is deleted.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if !model.hasNativeFolders {
+                Text(row.isFolder ? "Object storage has no real folders: every object under the folder is copied to the new name and then deleted."
+                    : "The object is copied server-side to the new key, then the original is deleted.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         } buttons: {
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
             Button("Rename", action: rename).keyboardShortcut(.defaultAction).disabled(name.isEmpty || name == currentName || working)

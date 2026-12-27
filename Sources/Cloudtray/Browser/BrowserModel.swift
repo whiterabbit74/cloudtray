@@ -90,7 +90,7 @@ final class BrowserModel {
     private(set) var inspector: InspectorModel?
     var sheet: Sheet?
     var pendingDelete: DeleteRequest?
-    /// List or columns, as chosen by the user (`effectiveViewStyle` is what is shown).
+    /// Icons, list or columns, as chosen by the user (`effectiveViewStyle` is what is shown).
     private(set) var viewStyle: BrowserViewStyle
     /// The folders above the current one, in column view.
     let columns = FolderColumns()
@@ -116,6 +116,7 @@ final class BrowserModel {
         viewStyle = BrowserViewStyle.stored(in: .standard)
     }
 
+    var hasNativeFolders: Bool { storage.capabilities.supports(.nativeFolders) }
     var isReadOnly: Bool { workspace?.isReadOnly ?? true }
     var breadcrumbs: [ObjectPath.Crumb] { ObjectPath.breadcrumbs(prefix: prefix) }
     var selectedRows: [ListingRow] { selection.isEmpty ? [] : rows.filter { selection.contains($0.id) } }
@@ -702,7 +703,7 @@ final class BrowserModel {
                 message: "Specific versions and delete markers are removed for good. This cannot be undone.", objects: references, permanent: true)
             return
         }
-        if storage.capabilities.supports(.nativeFolders) {
+        if hasNativeFolders {
             // One request per item, whatever a folder holds: nothing has to be counted.
             let toTrash = storage.capabilities.supports(.trash)
             pendingDelete = DeleteRequest(

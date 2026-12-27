@@ -16,6 +16,9 @@ struct BrowserView: View {
             ZStack {
                 if model.isColumnView {
                     ColumnBrowserView(model: model, workspace: workspace, session: session)
+                } else if model.effectiveViewStyle == .icons {
+                    ObjectGrid(rows: model.rows, revision: model.rowsRevision, selection: model.selection, actions: tableActions)
+                    listingOverlay
                 } else {
                     ObjectTable(rows: model.rows, revision: model.rowsRevision, selection: model.selection,
                                 showsVersions: model.mode == .versions, sortColumn: model.sortColumn, sortAscending: model.sortAscending,
@@ -109,7 +112,7 @@ private struct PathBar: View {
             FilterField(prompt: "Filter by prefix", text: $model.filterText)
             .help(model.mode == .allFiles ? "Shows files whose path below this folder starts with this text, e.g. 2024/06 (server-side)"
                 : "Shows keys starting with this text in the current folder (server-side)")
-            if model.isColumnView {
+            if model.effectiveViewStyle != .list {
                 SortMenu(model: model)
             }
             Picker("", selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
@@ -120,7 +123,7 @@ private struct PathBar: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .frame(width: 240)
-            .help("Objects: this folder (⌘2, ⌘3) · All Files: every file below it, newest first (⌥⌘A) · Versions: every version and delete marker (⌥⌘V)")
+            .help("Objects: this folder (⌘1, ⌘2, ⌘3) · All Files: every file below it, newest first (⌥⌘A) · Versions: every version and delete marker (⌥⌘V)")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
@@ -128,7 +131,7 @@ private struct PathBar: View {
     }
 }
 
-/// Sort order for the column view, which has no column headers.
+/// Sort order for the icon and column views, which have no column headers.
 private struct SortMenu: View {
     let model: BrowserModel
 
@@ -152,7 +155,7 @@ private struct SortMenu: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .help("Sort the columns (folders stay first)")
+        .help("Sort the items (folders stay first)")
     }
 }
 

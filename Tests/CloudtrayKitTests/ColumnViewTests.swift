@@ -25,14 +25,14 @@ struct ColumnViewTests {
         let suite = "ColumnViewTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        #expect(BrowserViewStyle.stored(in: defaults) == .list)
+        #expect(BrowserViewStyle.stored(in: defaults) == .icons)
         BrowserViewStyle.columns.store(in: defaults)
         #expect(BrowserViewStyle.stored(in: defaults) == .columns)
         #expect(defaults.string(forKey: BrowserViewStyle.defaultsKey) == "columns")
         defaults.set("gallery", forKey: BrowserViewStyle.defaultsKey)
-        #expect(BrowserViewStyle.stored(in: defaults) == .list)
+        #expect(BrowserViewStyle.stored(in: defaults) == .icons)
         defaults.set(42, forKey: BrowserViewStyle.defaultsKey)
-        #expect(BrowserViewStyle.stored(in: defaults) == .list)
+        #expect(BrowserViewStyle.stored(in: defaults) == .icons)
     }
 
     @Test("column prefixes: the root, then every folder on the path; empty segments are kept")
